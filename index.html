@@ -37,7 +37,7 @@
     /* 底部优雅花体字（随主题微调金属渐变） */
     .footer-title {
       position: fixed;
-      bottom: max(22px, env(safe-area-inset-bottom));
+      bottom: max(18px, calc(env(safe-area-inset-bottom) + 8px));
       left: 50%;
       transform: translateX(-50%);
       z-index: 16;
@@ -54,7 +54,7 @@
 
     .footer-title h1 {
       font-family: 'Great Vibes', 'Snell Roundhand', 'Brush Script MT', Georgia, serif;
-      font-size: clamp(2.1rem, 5.8vw, 3.6rem);
+      font-size: clamp(2rem, 5.2vw, 3.15rem);
       font-weight: 400;
       letter-spacing: 0.04em;
       background: linear-gradient(180deg, var(--title-top, #f4f9ff) 0%, var(--title-bot, #9ec4e8) 100%);
@@ -496,6 +496,16 @@
     import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
     const isMobile = window.innerWidth < 768;
+    const renderPixelBudget = isMobile ? 2000000 : 4400000;
+
+    function getRenderPixelRatio() {
+      const viewportPixels = window.innerWidth * window.innerHeight;
+      const budgetRatio = Math.max(1, Math.sqrt(renderPixelBudget / viewportPixels));
+      const targetRatio = isMobile ? Math.max(1.5, window.devicePixelRatio) : 2;
+      return Math.min(targetRatio, 2, budgetRatio);
+    }
+
+    const pointPixelRatio = { value: getRenderPixelRatio() };
 
     // ==================== 6 套全网高赞高奢珠宝配色系统 ====================
     const THEMES = [
@@ -671,7 +681,7 @@
       alpha: false,
       powerPreference: 'high-performance'
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(pointPixelRatio.value);
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setClearColor(0x030711, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -682,25 +692,22 @@
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
 
-    // 电影级大半径高斯柔光管线（Soft Gaussian Halation + 大光圈边缘高斯柔焦 + 奶油高光压制）
+    // 场景以高于显示尺寸的分辨率渲染，细线和微小星点由浏览器缩采样。
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
 
-    // 宽半径柔和辉光：消除刺眼硬白点，让星尘和灯带如丝绸般温柔弥散
+    // 辉光集中在树顶星、挂饰和少量星尘上。
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.56,
-      0.92,
-      0.34
+      0.30,
+      0.55,
+      0.48
     );
     composer.addPass(bloomPass);
 
-    // 自定义电影级高斯柔焦 & 光学暗角 & 高光丝滑压制 ShaderPass
-    const cinematicPass = new ShaderPass({
-      uniforms: {
-        tDiffuse: { value: null },
-        uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) }
-      },
+    // 只做高光压缩和暗角，保留粒子与线条的局部反差。
+    const finishingPass = new ShaderPass({
+      uniforms: { tDiffuse: { value: null } },
       vertexShader: `
         varying vec2 vUv;
         void main() {
@@ -711,42 +718,20 @@
       fragmentShader: `
         precision highp float;
         uniform sampler2D tDiffuse;
-        uniform vec2 uResolution;
         varying vec2 vUv;
 
         void main() {
-          vec2 texel = 1.0 / uResolution;
-          // 9-tap 高斯柔光核（中心轻微柔化去锯齿刺眼感，边缘大光圈景深微虚化）
           float edgeDist = length((vUv - 0.5) * vec2(1.0, 1.15));
-          float blurAmt = mix(0.65, 2.8, smoothstep(0.24, 0.78, edgeDist));
-
-          vec3 c0 = texture2D(tDiffuse, vUv).rgb;
-          vec3 blur = c0 * 0.227027;
-          blur += texture2D(tDiffuse, vUv + vec2( texel.x, 0.0) * blurAmt).rgb * 0.121622;
-          blur += texture2D(tDiffuse, vUv + vec2(-texel.x, 0.0) * blurAmt).rgb * 0.121622;
-          blur += texture2D(tDiffuse, vUv + vec2(0.0,  texel.y) * blurAmt).rgb * 0.121622;
-          blur += texture2D(tDiffuse, vUv + vec2(0.0, -texel.y) * blurAmt).rgb * 0.121622;
-          blur += texture2D(tDiffuse, vUv + vec2( texel.x,  texel.y) * blurAmt * 0.85).rgb * 0.071622;
-          blur += texture2D(tDiffuse, vUv + vec2(-texel.x,  texel.y) * blurAmt * 0.85).rgb * 0.071622;
-          blur += texture2D(tDiffuse, vUv + vec2( texel.x, -texel.y) * blurAmt * 0.85).rgb * 0.071622;
-          blur += texture2D(tDiffuse, vUv + vec2(-texel.x, -texel.y) * blurAmt * 0.85).rgb * 0.071622;
-
-          // 柔焦融合：保留树体细节同时给高光蒙上一层电影级柔纱感
-          vec3 col = mix(c0, blur, smoothstep(0.18, 0.72, edgeDist) * 0.62 + 0.18);
-
-          // 奶油高光柔化曲线（Soft Highlight Roll-off，彻底杜绝刺眼纯白爆曝）
+          vec3 col = texture2D(tDiffuse, vUv).rgb;
           col = col / (1.0 + col * 0.24);
-          col = pow(max(col, 0.0), vec3(1.02));
-
-          // 电影级光学聚光暗角（柔和压暗四周，让圣诞树和海面倒影成为绝对视觉焦点）
-          float vig = 1.0 - smoothstep(0.32, 1.02, edgeDist) * 0.42;
+          float vig = 1.0 - smoothstep(0.32, 1.02, edgeDist) * 0.33;
           col *= vig;
 
           gl_FragColor = vec4(col, 1.0);
         }
       `
     });
-    composer.addPass(cinematicPass);
+    composer.addPass(finishingPass);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -773,7 +758,12 @@
     const TREE_MAX_R = 4.45;
 
     // ==================== 1. 电影级 360° 极夜星海穹顶（立体垂直极光幕 + 银河星带 + 冷月月晕 + 双层极地冰峰） ====================
-    const MOON_DIR = new THREE.Vector3(-0.42, 0.34, -0.84).normalize();
+    const MOON_DIR = new THREE.Vector3();
+    function frameMoon() {
+      const horizontalOffset = -0.32 * Math.min(1, camera.aspect / 1.2);
+      MOON_DIR.set(horizontalOffset, 0.23, -0.92).normalize();
+    }
+    frameMoon();
 
     const skyUniforms = {
       uTime: { value: 0 },
@@ -859,10 +849,10 @@
 
           vec3 col2 = mix(uAurB, uAurC, smoothstep(-0.02, 0.18, dy2));
 
-          float horizonFade = smoothstep(0.02, 0.16, elev) * smoothstep(0.92, 0.32, elev);
+          float horizonFade = smoothstep(0.02, 0.16, elev) * (1.0 - smoothstep(0.32, 0.92, elev));
           float breathe = 0.86 + 0.14 * sin(t * 0.45 + dir.x * 1.6);
 
-          return (col1 * curtain1 * streaks1 * 0.54 + col2 * curtain2 * streaks2 * 0.42) * horizonFade * breathe;
+          return (col1 * curtain1 * streaks1 * 0.44 + col2 * curtain2 * streaks2 * 0.32) * horizonFade * breathe;
         }
 
         // 斜跨天际的深邃银河星云带
@@ -908,13 +898,13 @@
 
           // 3. 高空静谧柔雾银月（自然薄雾月晕，柔和融入极夜）
           float moonDot = max(dot(dir, uMoonDir), 0.0);
-          float moonHalo = pow(moonDot, 12.0) * 0.16 + pow(moonDot, 90.0) * 0.36;
+          float moonHalo = pow(moonDot, 48.0) * 0.035 + pow(moonDot, 210.0) * 0.08;
           col += mix(vec3(0.76, 0.88, 1.0), uAurA, 0.12) * moonHalo;
-          if (moonDot > 0.9984) {
-            float disk = smoothstep(0.9984, 0.9990, moonDot);
-            vec2 mUv = (dir.xy - uMoonDir.xy) * 42.0;
-            float crater = 0.84 + 0.16 * fbm(mUv * 2.0);
-            col = mix(col, vec3(0.94, 0.97, 1.0) * crater * 1.18, disk);
+          if (moonDot > 0.99955) {
+            float disk = smoothstep(0.99955, 0.99964, moonDot);
+            vec2 mUv = (dir.xy - uMoonDir.xy) * 65.0;
+            float crater = 0.62 + 0.38 * fbm(mUv * 5.0);
+            col = mix(col, vec3(0.60, 0.69, 0.77) * crater, disk);
           }
 
           // 4. 远方低缓绵延的极地峡湾剪影（自然柔和融入海雾，绝无生硬锯齿）
@@ -922,11 +912,11 @@
           float farH  = organicRidge(horDir, 2.2, 1.3) * 0.042;
           float nearH = organicRidge(horDir, 3.6, 5.7) * 0.024;
 
-          float farMask = smoothstep(farH + 0.004, farH - 0.004, elev) * step(-0.02, elev);
+          float farMask = (1.0 - smoothstep(farH - 0.004, farH + 0.004, elev)) * step(-0.02, elev);
           vec3 farCol = mix(uSkyHor * 0.72, uSkyHor * 0.96, clamp(elev / max(farH, 0.001), 0.0, 1.0));
           col = mix(col, farCol, farMask * 0.62);
 
-          float nearMask = smoothstep(nearH + 0.003, nearH - 0.003, elev) * step(-0.02, elev);
+          float nearMask = (1.0 - smoothstep(nearH - 0.003, nearH + 0.003, elev)) * step(-0.02, elev);
           vec3 nearCol = mix(uSkyHor * 0.42, uSkyHor * 0.68, clamp(elev / max(nearH, 0.001), 0.0, 1.0));
           col = mix(col, nearCol, nearMask * 0.78);
 
@@ -1005,14 +995,15 @@
 
     const waterNormalsTex = createSeamlessWaterNormals(isMobile ? 256 : 512);
     const oceanGeo = new THREE.CircleGeometry(155, isMobile ? 64 : 128);
+    const reflectionSize = isMobile ? 512 : 1024;
     const oceanMesh = new Water(oceanGeo, {
-      textureWidth: isMobile ? 256 : 512,
-      textureHeight: isMobile ? 256 : 512,
+      textureWidth: reflectionSize,
+      textureHeight: reflectionSize,
       waterNormals: waterNormalsTex,
       sunDirection: MOON_DIR.clone(),
-      sunColor: 0xaad8ff,
+      sunColor: 0x617687,
       waterColor: THEMES[0].seaDeep.getHex(),
-      distortionScale: 1.25,
+      distortionScale: 0.96,
       fog: true
     });
     oceanMesh.rotation.x = -Math.PI / 2;
@@ -1158,7 +1149,7 @@
         uOpacity: { value: 1.0 },
         uColor: { value: THEMES[0].treeTint.clone() },
         uWarm: { value: THEMES[0].bellCol.clone() },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+        uPixelRatio: pointPixelRatio
       },
       vertexShader: `
         attribute float aPhase;
@@ -1217,13 +1208,90 @@
     }
     treeGroup.add(trunkGroup);
 
-    // ==================== 3. 极清透 4K 锐利星尘圣诞树（回归纯粹空灵星沙美学，26,000 颗微米级星点） ====================
+    // ==================== 3. 星尘圣诞树 ====================
     function treeRadiusAt(t) {
       // 优雅内凹钟形轮廓：底部飘逸宽大，顶部纤细收尖
       return Math.pow(1.0 - t, 1.13) * TREE_MAX_R;
     }
 
-    const DUST_COUNT = isMobile ? 24000 : 42000;
+    function createPineNeedles() {
+      const positions = [];
+      const colors = [];
+      const tierCount = 12;
+
+      function addNeedle(start, end, thickness, rootLight, tipLight) {
+        const dx = end[0] - start[0];
+        const dz = end[2] - start[2];
+        const crossScale = thickness / Math.max(Math.hypot(dx, dz), 0.001);
+        const crossX = -dz * crossScale;
+        const crossZ = dx * crossScale;
+        positions.push(
+          start[0] - crossX, start[1], start[2] - crossZ,
+          start[0] + crossX, start[1], start[2] + crossZ,
+          ...end,
+          start[0], start[1] - thickness, start[2],
+          start[0], start[1] + thickness, start[2],
+          ...end
+        );
+        for (let face = 0; face < 2; face++) {
+          colors.push(rootLight, rootLight, rootLight, rootLight, rootLight, rootLight, tipLight, tipLight, tipLight);
+        }
+      }
+
+      for (let tier = 0; tier < tierCount; tier++) {
+        const height = (tier + 0.48) / (tierCount + 0.7);
+        const branchCount = 17 - Math.round(height * 8);
+        for (let branch = 0; branch < branchCount; branch++) {
+          const angle = branch * Math.PI * 2 / branchCount + tier * 2.4 + (Math.random() - 0.5) * 0.20;
+          const length = treeRadiusAt(height) * (0.73 + Math.random() * 0.40);
+          const baseY = TREE_BASE_Y + height * TREE_HEIGHT + (Math.random() - 0.5) * 0.38;
+          const bend = (Math.random() - 0.5) * 0.20;
+          const sections = 7 + Math.round(length);
+          const branchPoint = (u) => [
+            Math.cos(angle + bend * u) * length * u,
+            baseY + length * (-0.24 * u + 0.16 * u * u * u),
+            Math.sin(angle + bend * u) * length * u
+          ];
+          let previous = branchPoint(0.34);
+          for (let section = 1; section <= sections; section++) {
+            const u = 0.38 + 0.62 * section / sections;
+            const point = branchPoint(u);
+            addNeedle(previous, point, 0.030 * (1 - height * 0.62), 0.13 + u * 0.13, 0.19 + u * 0.22);
+
+            for (const side of [-1, 1]) {
+              const needleAngle = angle + bend * u + side * (0.66 + Math.random() * 0.54);
+              const needleLength = length * (1.05 - u) * (0.22 + Math.random() * 0.20) + 0.055;
+              const tip = [
+                point[0] + Math.cos(needleAngle) * needleLength,
+                point[1] + needleLength * (0.10 + Math.random() * 0.48),
+                point[2] + Math.sin(needleAngle) * needleLength
+              ];
+              const width = (0.023 + Math.random() * 0.009) * (1 - height * 0.64);
+              addNeedle(point, tip, width, 0.13 + u * 0.13, 0.42 + Math.random() * 0.22);
+            }
+            previous = point;
+          }
+        }
+      }
+
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      const material = new THREE.MeshBasicMaterial({
+        color: THEMES[0].treeTint,
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.74
+      });
+      return new THREE.Mesh(geometry, material);
+    }
+
+    const pineNeedles = createPineNeedles();
+    treeGroup.add(pineNeedles);
+
+    const DUST_COUNT = isMobile ? 21000 : 35000;
     const dustPos = new Float32Array(DUST_COUNT * 3);
     const dustScatter = new Float32Array(DUST_COUNT * 3);
     const dustColor = new Float32Array(DUST_COUNT * 3);
@@ -1242,13 +1310,14 @@
 
     for (let i = 0; i < DUST_COUNT; i++) {
       const i3 = i * 3;
-      const t = Math.pow(Math.random(), 0.72);
+      const t = Math.pow(Math.random(), 0.94);
       const y = TREE_BASE_Y + t * TREE_HEIGHT;
       const maxR = treeRadiusAt(t);
 
-      // 细腻轻盈的 16 层松枝微浪（既优雅自然又有层次，绝无僵硬棱角）
-      const wave = 1.0 + 0.145 * Math.sin(t * Math.PI * 16.0);
-      const radialBias = Math.pow(Math.random(), 0.52);
+      // 在枝梢保留一部分星尘，让树的轮廓在灯带之间也清晰可见。
+      const wave = 1.0 + 0.18 * Math.sin(t * Math.PI * 16.0);
+      const radialSample = Math.random();
+      const radialBias = Math.random() < 0.38 ? 0.78 + radialSample * 0.22 : Math.sqrt(radialSample);
       const r = maxR * wave * radialBias;
       const angle = Math.random() * Math.PI * 2 + t * 11.5;
 
@@ -1276,15 +1345,14 @@
         if (rnd > 0.74) glint = 0.86;
       } else {
         tmpCol.copy(colDiamond);
-        glint = rnd > 0.90 ? 1.0 : 0.45;
+        glint = rnd > 0.93 ? 1.0 : 0.45;
       }
 
       dustColor[i3]     = tmpCol.r;
       dustColor[i3 + 1] = tmpCol.g;
       dustColor[i3 + 2] = tmpCol.b;
 
-      // 4K 锐利星尘针点：细腻干净不糊
-      dustSize[i]  = (glint > 0.8 ? 2.8 + Math.random() * 1.8 : 0.72 + Math.pow(Math.random(), 1.4) * 1.15) * (isMobile ? 0.95 : 1.0);
+      dustSize[i] = glint > 0.8 ? 2.8 + Math.random() * 1.7 : 1.25 + Math.pow(Math.random(), 1.4) * 1.1;
       dustPhase[i] = Math.random() * Math.PI * 2;
       dustGlint[i] = glint;
     }
@@ -1303,7 +1371,7 @@
         uMorph: { value: 0 },
         uTint: { value: THEMES[0].treeTint.clone() },
         uAccent: { value: THEMES[0].aurA.clone() },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+        uPixelRatio: pointPixelRatio
       },
       vertexShader: `
         attribute vec3 aScatter;
@@ -1334,13 +1402,16 @@
           vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
           gl_Position = projectionMatrix * mvPosition;
 
-          float twinkle = 0.54 + 0.46 * sin(uTime * (2.4 + aGlint * 2.8) + aPhase * 4.5);
-          gl_PointSize = aSize * (0.82 + 0.34 * twinkle) * uPixelRatio * (15.5 / -mvPosition.z);
+          float twinkle = 0.54 + 0.46 * sin(uTime * (1.45 + aGlint * 1.7) + aPhase * 4.5);
+          float pointSize = aSize * (0.90 + 0.16 * twinkle) * (15.5 / -mvPosition.z);
+          float rasterSize = max(1.35, pointSize);
+          gl_PointSize = rasterSize * uPixelRatio;
+          float coverage = pointSize / rasterSize;
 
           float boost = aGlint > 0.8 ? (0.92 + 0.45 * pow(twinkle, 3.0)) : (0.72 + 0.22 * twinkle);
           vec3 themed = mix(aColor * uTint * 1.12, uAccent * 1.15, aGlint * 0.16);
           vColor = mix(aColor, themed, 0.65) * boost;
-          vAlpha = aGlint > 0.8 ? (0.82 + 0.18 * twinkle) : (0.60 + 0.28 * twinkle);
+          vAlpha = (aGlint > 0.8 ? (0.82 + 0.18 * twinkle) : (0.56 + 0.24 * twinkle)) * coverage;
           vGlint = aGlint;
         }
       `,
@@ -1360,7 +1431,8 @@
             float v = exp(-abs(uv.x) * 34.0) * exp(-abs(uv.y) * 6.5);
             a = clamp(a + (h + v) * 0.88, 0.0, 1.0);
           }
-          gl_FragColor = vec4(vColor, a * vAlpha);
+          float edge = 1.0 - smoothstep(0.30, 0.5, d);
+          gl_FragColor = vec4(vColor, a * edge * vAlpha);
         }
       `,
       transparent: true,
@@ -1405,7 +1477,7 @@
         uTime: { value: 0 },
         uMorph: { value: 0 },
         uColor: { value: THEMES[0].fairyCol.clone() },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+        uPixelRatio: pointPixelRatio
       },
       vertexShader: `
         attribute vec3 aScatter;
@@ -1468,7 +1540,7 @@
     // ==================== 4. 首尾无痕连续极光流光丝带（底部顺滑融入海面涟漪，顶部优雅汇入星尖） ====================
     const spiralPts = [];
     const SPIRAL_STEPS = 460;
-    const SPIRAL_TURNS = 7.6;
+    const SPIRAL_TURNS = 4.8;
     for (let i = 0; i <= SPIRAL_STEPS; i++) {
       const u = i / SPIRAL_STEPS;
       let y, rMain;
@@ -1492,31 +1564,38 @@
     }
     const spiralCurve = new THREE.CatmullRomCurve3(spiralPts);
 
+    const ribbonVertexShader = `
+      varying vec2 vUv;
+      varying float vFacing;
+      void main() {
+        vUv = uv;
+        vec3 radial = mat3(modelMatrix) * vec3(position.x, 0.0, position.z);
+        vec2 toCamera = cameraPosition.xz - modelMatrix[3].xz;
+        vFacing = dot(radial.xz, toCamera) / max(length(radial.xz) * length(toCamera), 0.001);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `;
+
     const ribbonCoreMat = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
         uOpacity: { value: 1.0 },
         uColor: { value: THEMES[0].ribbonMain.clone() }
       },
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
+      vertexShader: ribbonVertexShader,
       fragmentShader: `
         uniform float uTime;
         uniform float uOpacity;
         uniform vec3 uColor;
         varying vec2 vUv;
+        varying float vFacing;
         void main() {
           float flow = 0.70 + 0.30 * sin(vUv.x * 38.0 - uTime * 2.8);
           float comet = pow(0.5 + 0.5 * sin(vUv.x * 14.0 - uTime * 2.1), 8.0);
-          vec3 finalCol = mix(uColor, vec3(1.02, 1.05, 1.10), 0.30 + comet * 0.48) * flow * 0.82;
-          // 首尾超长丝滑渐隐，彻底杜绝生硬截断
-          float fade = smoothstep(0.0, 0.11, vUv.x) * smoothstep(1.0, 0.90, vUv.x);
-          gl_FragColor = vec4(finalCol, fade * uOpacity * 0.92);
+          vec3 finalCol = mix(uColor, vec3(1.02, 1.05, 1.10), 0.16 + comet * 0.32) * flow;
+          float fade = smoothstep(0.0, 0.11, vUv.x) * (1.0 - smoothstep(0.90, 1.0, vUv.x));
+          float facing = mix(0.30, 1.0, smoothstep(-0.6, 0.6, vFacing));
+          gl_FragColor = vec4(finalCol, fade * facing * uOpacity * 0.69);
         }
       `,
       transparent: true,
@@ -1531,20 +1610,16 @@
         uOpacity: { value: 0.16 },
         uColor: { value: THEMES[0].ribbonMain.clone() }
       },
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
+      vertexShader: ribbonVertexShader,
       fragmentShader: `
         uniform float uOpacity;
         uniform vec3 uColor;
         varying vec2 vUv;
+        varying float vFacing;
         void main() {
-          float fade = smoothstep(0.0, 0.13, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
-          gl_FragColor = vec4(uColor, fade * uOpacity);
+          float fade = smoothstep(0.0, 0.13, vUv.x) * (1.0 - smoothstep(0.88, 1.0, vUv.x));
+          float facing = mix(0.30, 1.0, smoothstep(-0.6, 0.6, vFacing));
+          gl_FragColor = vec4(uColor, fade * facing * uOpacity);
         }
       `,
       transparent: true,
@@ -1584,7 +1659,7 @@
         uTime: { value: 0 },
         uOpacity: { value: 1.0 },
         uColor: { value: THEMES[0].ribbonMain.clone() },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+        uPixelRatio: pointPixelRatio
       },
       vertexShader: `
         attribute float aPhase;
@@ -1614,7 +1689,7 @@
     });
     treeGroup.add(new THREE.Points(streamGeo, streamMat));
 
-    const BEAD_COUNT = 18;
+    const BEAD_COUNT = 12;
     const beadSprites = [];
     for (let i = 0; i < BEAD_COUNT; i++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -1625,7 +1700,7 @@
         blending: THREE.AdditiveBlending,
         depthWrite: false
       }));
-      sp.scale.set(0.42, 0.42, 1);
+      sp.scale.set(0.30, 0.30, 1);
       sp.userData.offset = i / BEAD_COUNT;
       treeGroup.add(sp);
       beadSprites.push(sp);
@@ -1807,7 +1882,7 @@
     const starMat = new THREE.MeshPhysicalMaterial({
       color: 0xdbe8f8,
       emissive: 0x9cc8f5,
-      emissiveIntensity: 0.20,
+      emissiveIntensity: 0.46,
       metalness: 0.72,
       roughness: 0.14,
       clearcoat: 0.9,
@@ -1816,9 +1891,6 @@
 
     const starMesh = new THREE.Mesh(createFacetedStar(0.56, 0.22, 5, 0.05), starMat);
     starGroup.add(starMesh);
-
-    // 保持变量占位以兼容动画循环
-    const subStarMesh = { rotation: { y: 0 } };
 
     const starRaysSprite = new THREE.Sprite(new THREE.SpriteMaterial({
       map: starRaysTex,
@@ -1864,7 +1936,7 @@
           // 柔和边缘菲涅尔衰减，避免任何可见锥体边界
           float fresnel = pow(abs(dot(vNormal, vViewDir)), 2.2);
           // 纵向由星尖向下柔和淡出
-          float vertFade = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+          float vertFade = smoothstep(0.0, 0.35, vUv.y) * (1.0 - smoothstep(0.72, 1.0, vUv.y));
           // 几缕极其轻柔、缓慢流动的丁达尔光柱条纹
           float rays = 0.45 + 0.55 * pow(0.5 + 0.5 * sin(vUv.x * 25.1327 + uTime * 0.25), 2.0);
           float rays2 = 0.55 + 0.45 * sin(vUv.x * 12.566 - uTime * 0.18);
@@ -1882,75 +1954,6 @@
     const godRayMesh = new THREE.Mesh(godRayGeo, godRayMat);
     godRayMesh.position.set(0, TREE_BASE_Y + TREE_HEIGHT * 0.48, 0);
     treeGroup.add(godRayMesh);
-
-    // ==================== 6C. 大光圈前景虚化光斑 (f/1.2 Cinematic Bokeh Orbs) ====================
-    const BOKEH_N = isMobile ? 18 : 28;
-    const bokehPos = new Float32Array(BOKEH_N * 3);
-    const bokehPhase = new Float32Array(BOKEH_N);
-    const bokehSize = new Float32Array(BOKEH_N);
-    for (let i = 0; i < BOKEH_N; i++) {
-      // 分布在镜头外圈与中前景，避开正中央遮挡树体
-      const a = Math.random() * Math.PI * 2;
-      const rad = 8.5 + Math.random() * 14.0;
-      bokehPos[i * 3]     = Math.cos(a) * rad;
-      bokehPos[i * 3 + 1] = SEA_Y + 1.5 + Math.random() * 15.0;
-      bokehPos[i * 3 + 2] = Math.sin(a) * rad;
-      bokehPhase[i] = Math.random() * Math.PI * 2;
-      bokehSize[i]  = 18.0 + Math.random() * 26.0;
-    }
-    const bokehGeo = new THREE.BufferGeometry();
-    bokehGeo.setAttribute('position', new THREE.BufferAttribute(bokehPos, 3));
-    bokehGeo.setAttribute('aPhase', new THREE.BufferAttribute(bokehPhase, 1));
-    bokehGeo.setAttribute('aSize', new THREE.BufferAttribute(bokehSize, 1));
-
-    const bokehMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        uColA: { value: THEMES[0].treeTint.clone() },
-        uColB: { value: THEMES[0].aurA.clone() },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
-      },
-      vertexShader: `
-        attribute float aPhase;
-        attribute float aSize;
-        uniform float uTime;
-        uniform float uPixelRatio;
-        varying float vAlpha;
-        varying float vMix;
-        void main() {
-          vec3 pos = position;
-          pos.x += sin(uTime * 0.16 + aPhase) * 1.1;
-          pos.y += cos(uTime * 0.12 + aPhase * 1.4) * 0.7;
-          vec4 mv = modelViewMatrix * vec4(pos, 1.0);
-          gl_Position = projectionMatrix * mv;
-          float dist = -mv.z;
-          // 靠近镜头边缘时柔和大光圈散景
-          gl_PointSize = clamp(aSize * uPixelRatio * (14.0 / max(dist, 5.0)), 6.0, 96.0);
-          vAlpha = (0.045 + 0.055 * (0.5 + 0.5 * sin(uTime * 0.7 + aPhase * 3.0))) * smoothstep(3.5, 9.0, dist);
-          vMix = fract(aPhase * 1.37);
-        }
-      `,
-      fragmentShader: `
-        precision highp float;
-        uniform vec3 uColA;
-        uniform vec3 uColB;
-        varying float vAlpha;
-        varying float vMix;
-        void main() {
-          float d = length(gl_PointCoord - vec2(0.5));
-          if (d > 0.5) discard;
-          // 经典镜头散景圆盘：柔和内部 + 极淡光学亮圈边缘
-          float disc = smoothstep(0.5, 0.34, d);
-          float rim  = smoothstep(0.24, 0.41, d) * smoothstep(0.5, 0.42, d) * 0.45;
-          vec3 col = mix(uColA, uColB, vMix * 0.55);
-          gl_FragColor = vec4(col, (disc * 0.65 + rim) * vAlpha);
-        }
-      `,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending
-    });
-    scene.add(new THREE.Points(bokehGeo, bokehMat));
 
     // ==================== 6D. 极夜荧光海微粒 (Bioluminescent Sea Fireflies) ====================
     const BIO_N = isMobile ? 160 : 280;
@@ -1976,7 +1979,7 @@
         uTime: { value: 0 },
         uColor: { value: THEMES[0].aurA.clone() },
         uTint: { value: THEMES[0].treeTint.clone() },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+        uPixelRatio: pointPixelRatio
       },
       vertexShader: `
         attribute float aPhase;
@@ -2052,7 +2055,7 @@
         uTime: { value: 0 },
         uOpacity: { value: 1.0 },
         uTint: { value: THEMES[0].treeTint.clone() },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+        uPixelRatio: pointPixelRatio
       },
       vertexShader: `
         attribute vec3 aColor;
@@ -2072,7 +2075,7 @@
           float tw = 0.5 + 0.5 * sin(uTime * 2.2 + aPhase);
           gl_PointSize = (1.9 + 1.8 * tw) * uPixelRatio * (14.5 / -mvPosition.z);
           vColor = aColor * uTint;
-          vAlpha = (0.34 + 0.48 * tw) * smoothstep(10.0, 4.3, length(pos.xz));
+          vAlpha = (0.34 + 0.48 * tw) * (1.0 - smoothstep(4.3, 10.0, length(pos.xz)));
         }
       `,
       fragmentShader: `
@@ -2099,7 +2102,7 @@
       snowPos[i * 3]     = (Math.random() - 0.5) * 56;
       snowPos[i * 3 + 1] = Math.random() * 28 + SEA_Y;
       snowPos[i * 3 + 2] = (Math.random() - 0.5) * 56;
-      snowSpd[i] = 0.012 + Math.random() * 0.026;
+      snowSpd[i] = 0.72 + Math.random() * 1.56;
     }
     const snowGeo = new THREE.BufferGeometry();
     snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
@@ -2120,7 +2123,7 @@
       flakePos[i * 3]     = (Math.random() - 0.5) * 40;
       flakePos[i * 3 + 1] = Math.random() * 24 + SEA_Y;
       flakePos[i * 3 + 2] = (Math.random() - 0.5) * 40;
-      flakeSpd[i] = 0.014 + Math.random() * 0.02;
+      flakeSpd[i] = 0.84 + Math.random() * 1.20;
     }
     const flakeGeo = new THREE.BufferGeometry();
     flakeGeo.setAttribute('position', new THREE.BufferAttribute(flakePos, 3));
@@ -2165,7 +2168,7 @@
     const bgStarMat = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+        uPixelRatio: pointPixelRatio
       },
       vertexShader: `
         attribute vec3 aColor;
@@ -3093,7 +3096,7 @@
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
-      const elapsed = clock.getElapsedTime();
+      const elapsed = clock.elapsedTime;
 
       // 6 套高定配色全场景丝滑联动插值
       const theme = THEMES[STATE.themeIdx];
@@ -3106,7 +3109,8 @@
       // Three.js Water.js 实时镜面海面随主题丝滑渐变 & 微微动态波浪推进
       oceanMesh.material.uniforms['time'].value += dt * 0.42;
       oceanMesh.material.uniforms['waterColor'].value.lerp(theme.seaDeep, lerpSpd);
-      oceanMesh.material.uniforms['sunColor'].value.lerp(theme.treeTint, lerpSpd);
+      const moonlightOnWater = tmpCol.copy(theme.treeTint).multiplyScalar(0.24);
+      oceanMesh.material.uniforms['sunColor'].value.lerp(moonlightOnWater, lerpSpd);
 
       dustMat.uniforms.uTint.value.lerp(theme.treeTint, lerpSpd);
       dustMat.uniforms.uAccent.value.copy(skyUniforms.uAurA.value);
@@ -3131,8 +3135,8 @@
       } else {
         starTargetCol.copy(theme.aurC).lerp(theme.aurA, starCycle - 2.0);
       }
-      starMat.color.copy(starTargetCol).lerp(pureWhite, 0.42);
-      starMat.emissive.copy(starTargetCol);
+      starMat.color.copy(starTargetCol).lerp(pureWhite, 0.58);
+      starMat.emissive.copy(starTargetCol).lerp(pureWhite, 0.52);
       starRaysSprite.material.color.copy(starTargetCol).lerp(pureWhite, 0.35);
       crystalMat.emissive.lerp(theme.aurA, lerpSpd);
       keyLightA.color.lerp(theme.aurB, lerpSpd);
@@ -3143,9 +3147,6 @@
             bgStarMat.uniforms.uTime.value = elapsed;
       godRayMat.uniforms.uTime.value = elapsed;
       godRayMat.uniforms.uColor.value.copy(dustMat.uniforms.uTint.value);
-      bokehMat.uniforms.uTime.value = elapsed;
-      bokehMat.uniforms.uColA.value.copy(dustMat.uniforms.uTint.value);
-      bokehMat.uniforms.uColB.value.copy(skyUniforms.uAurA.value);
       bioMat.uniforms.uTime.value = elapsed;
       bioMat.uniforms.uColor.value.copy(skyUniforms.uAurA.value);
       bioMat.uniforms.uTint.value.copy(dustMat.uniforms.uTint.value);
@@ -3153,11 +3154,14 @@
 
       STATE.morphProgress += (STATE.targetMorph - STATE.morphProgress) * Math.min(1, dt * 2.8);
       const m = THREE.MathUtils.smoothstep(STATE.morphProgress, 0, 1);
-      godRayMat.uniforms.uOpacity.value = Math.max(0, 1.0 - m * 1.6) * (0.88 + STATE.beatPulse * 0.25);
+      godRayMat.uniforms.uOpacity.value = Math.max(0, 1.0 - m * 1.6) * (0.46 + STATE.beatPulse * 0.20);
 
       dustMat.uniforms.uTime.value = elapsed;
       dustMat.uniforms.uMorph.value = STATE.morphProgress;
       fairyMat.uniforms.uMorph.value = STATE.morphProgress;
+      pineNeedles.material.opacity = 0.74 * (1 - m) * (1 - m);
+      pineNeedles.visible = pineNeedles.material.opacity > 0.01;
+      pineNeedles.material.color.copy(dustMat.uniforms.uTint.value);
 
 
 
@@ -3166,14 +3170,14 @@
       const ribbonVis = Math.max(0, 1.0 - m * 1.6);
       ribbonCoreMat.uniforms.uTime.value = elapsed;
       ribbonCoreMat.uniforms.uOpacity.value = ribbonVis;
-      ribbonGlowMat.uniforms.uOpacity.value = 0.15 * ribbonVis;
+      ribbonGlowMat.uniforms.uOpacity.value = 0.09 * ribbonVis;
       subRibbonMat.uniforms.uTime.value = elapsed;
       subRibbonMat.uniforms.uOpacity.value = ribbonVis;
       streamMat.uniforms.uTime.value = elapsed;
-      streamMat.uniforms.uOpacity.value = ribbonVis;
+      streamMat.uniforms.uOpacity.value = 0.54 * ribbonVis;
 
       rippleMat.uniforms.uTime.value = elapsed;
-      rippleMat.uniforms.uOpacity.value = Math.max(0, 1.0 - m * 1.4);
+      rippleMat.uniforms.uOpacity.value = 0.62 * Math.max(0, 1.0 - m * 1.4);
 
       const beadVis = Math.max(0, 1.0 - m * 1.8);
       for (let i = 0; i < BEAD_COUNT; i++) {
@@ -3181,7 +3185,7 @@
         const t = (sp.userData.offset + elapsed * 0.032) % 1.0;
         spiralCurve.getPointAt(t, sp.position);
         sp.material.color.copy(i % 2 === 0 ? theme.ribbonMain : theme.ribbonSub);
-        sp.material.opacity = beadVis * (0.55 + 0.45 * Math.sin(elapsed * 4.0 + i));
+        sp.material.opacity = beadVis * (0.37 + 0.26 * Math.sin(elapsed * 3.0 + i));
       }
 
       for (const dm of darkMistSprites) {
@@ -3221,12 +3225,12 @@
       STATE.beatPulse *= Math.pow(0.08, dt);
       const beatBoost = STATE.beatPulse * 0.28;
 
-      starMesh.rotation.y = elapsed * 0.5;
-      subStarMesh.rotation.y = -elapsed * 0.38;
+      const starViewAngle = Math.atan2(camera.position.x - treeGroup.position.x, camera.position.z - treeGroup.position.z);
+      starMesh.rotation.y = starViewAngle - treeGroup.rotation.y + 0.16 * Math.sin(elapsed * 0.7);
       const pulse = 1.0 + 0.07 * Math.sin(elapsed * 2.6) + beatBoost;
       starRaysSprite.scale.set(3.2 * pulse, 3.2 * pulse, 1);
       starMesh.scale.setScalar(1.0 + beatBoost * 0.45);
-      starGroup.position.y = TREE_BASE_Y + TREE_HEIGHT + 0.48 + m * 2.2;
+      starGroup.position.y = TREE_BASE_Y + TREE_HEIGHT + 0.48 + m * 0.75;
 
       if (photoCards.length > 0) {
         camera.getWorldDirection(focusTarget);
@@ -3356,8 +3360,8 @@
 
       const sArr = snowGeo.attributes.position.array;
       for (let i = 0; i < SNOW_COUNT; i++) {
-        sArr[i * 3 + 1] -= snowSpd[i];
-        sArr[i * 3] += Math.sin(elapsed * 0.45 + i) * 0.006;
+        sArr[i * 3 + 1] -= snowSpd[i] * dt;
+        sArr[i * 3] += Math.sin(elapsed * 0.45 + i) * 0.36 * dt;
         if (sArr[i * 3 + 1] < SEA_Y) {
           sArr[i * 3 + 1] = SEA_Y + 28;
           sArr[i * 3] = (Math.random() - 0.5) * 56;
@@ -3368,8 +3372,8 @@
 
       const kArr = flakeGeo.attributes.position.array;
       for (let i = 0; i < FLAKE_N; i++) {
-        kArr[i * 3 + 1] -= flakeSpd[i];
-        kArr[i * 3] += Math.cos(elapsed * 0.4 + i * 1.3) * 0.01;
+        kArr[i * 3 + 1] -= flakeSpd[i] * dt;
+        kArr[i * 3] += Math.cos(elapsed * 0.4 + i * 1.3) * 0.60 * dt;
         if (kArr[i * 3 + 1] < SEA_Y) {
           kArr[i * 3 + 1] = SEA_Y + 24;
           kArr[i * 3] = (Math.random() - 0.5) * 40;
@@ -3381,7 +3385,7 @@
       if (STATE.introActive) {
         STATE.introProgress = Math.min(1, STATE.introProgress + dt * 0.34);
         const ease = 1.0 - Math.pow(1.0 - STATE.introProgress, 3.0);
-        const targetZ = isMobile ? 27.2 : 23.4;
+        const targetZ = isMobile ? 29.0 : 25.4;
         camera.position.z = (isMobile ? 33.5 : 29.5) + (targetZ - (isMobile ? 33.5 : 29.5)) * ease;
         camera.position.y = 0.2 + (2.0 - 0.2) * ease;
         if (STATE.introProgress >= 1) STATE.introActive = false;
@@ -3397,9 +3401,16 @@
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
+      frameMoon();
+      oceanMesh.material.uniforms.sunDirection.value.copy(MOON_DIR);
+      const ratio = getRenderPixelRatio();
+      if (ratio !== pointPixelRatio.value) {
+        pointPixelRatio.value = ratio;
+        renderer.setPixelRatio(ratio);
+        composer.setPixelRatio(ratio);
+      }
       renderer.setSize(window.innerWidth, window.innerHeight);
       composer.setSize(window.innerWidth, window.innerHeight);
-      cinematicPass.uniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
     });
 
     animate();
