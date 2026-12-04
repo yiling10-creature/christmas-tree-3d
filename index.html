@@ -428,7 +428,7 @@
     <button class="icon-btn" id="btn-theme" type="button" title="高定配色主题">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c1.6 0 2.5-1.1 2.5-2.3 0-.7-.3-1.3-.7-1.7-.4-.4-.7-.9-.7-1.5 0-1.1.9-2 2-2h2.2c2 0 3.7-1.6 3.7-3.6C21 5.9 16.9 3 12 3Z"/></svg>
     </button>
-    <button class="icon-btn" id="btn-gesture" type="button" title="AI 隔空手势">
+    <button class="icon-btn" id="btn-gesture" type="button" title="隔空手势 · 比 ✌ 开始灯光秀">
       <svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
     </button>
     <button class="icon-btn" id="btn-photo" type="button" title="挂上照片">
@@ -771,7 +771,8 @@
       uAurB: { value: THEMES[0].aurB.clone() },
       uAurC: { value: THEMES[0].aurC.clone() },
       uSkyHor: { value: THEMES[0].skyHor.clone() },
-      uMoonDir: { value: MOON_DIR }
+      uMoonDir: { value: MOON_DIR },
+      uShowAurora: { value: 0 }
     };
 
     const skyDomeMat = new THREE.ShaderMaterial({
@@ -795,6 +796,7 @@
         uniform vec3 uAurC;
         uniform vec3 uSkyHor;
         uniform vec3 uMoonDir;
+        uniform float uShowAurora;
         varying vec3 vWorldDir;
 
         float hash(vec2 p) {
@@ -848,11 +850,13 @@
           col1 = mix(col1, uAurC, smoothstep(0.10, 0.26, dy1));
 
           vec3 col2 = mix(uAurB, uAurC, smoothstep(-0.02, 0.18, dy2));
+          col1 = mix(col1, vec3(0.10, 0.92, 0.63), uShowAurora * 0.36);
+          col2 = mix(col2, vec3(0.49, 0.21, 0.89), uShowAurora * 0.62);
 
           float horizonFade = smoothstep(0.02, 0.16, elev) * (1.0 - smoothstep(0.32, 0.92, elev));
           float breathe = 0.86 + 0.14 * sin(t * 0.45 + dir.x * 1.6);
 
-          return (col1 * curtain1 * streaks1 * 0.44 + col2 * curtain2 * streaks2 * 0.32) * horizonFade * breathe;
+          return (col1 * curtain1 * streaks1 * 0.44 + col2 * curtain2 * streaks2 * 0.32) * horizonFade * breathe * (1.0 + uShowAurora * 0.78);
         }
 
         // 斜跨天际的深邃银河星云带
@@ -1015,8 +1019,10 @@
     const activeClickRings = [];
     const ringGeoShared = new THREE.RingGeometry(0.84, 1.0, 48);
     ringGeoShared.rotateX(-Math.PI / 2);
+    const showRingGeo = new THREE.RingGeometry(0.954, 1.0, 96);
+    showRingGeo.rotateX(-Math.PI / 2);
 
-    function spawnOceanRing(worldPt) {
+    function spawnOceanRing(worldPt, forLightShow = false) {
       const mat = new THREE.MeshBasicMaterial({
         color: THEMES[STATE.themeIdx].aurA.clone().lerp(new THREE.Color(0xffffff), 0.55),
         transparent: true,
@@ -1025,7 +1031,7 @@
         depthWrite: false,
         side: THREE.DoubleSide
       });
-      const mesh = new THREE.Mesh(ringGeoShared, mat);
+      const mesh = new THREE.Mesh(forLightShow ? showRingGeo : ringGeoShared, mat);
       mesh.position.set(worldPt.x, SEA_Y + 0.04, worldPt.z);
       mesh.scale.setScalar(0.25);
       scene.add(mesh);
@@ -1472,11 +1478,26 @@
     fairyGeo.setAttribute('aPhase', new THREE.BufferAttribute(fairyPhase, 1));
     fairyGeo.setAttribute('aSize', new THREE.BufferAttribute(fairySize, 1));
 
+    const showLight = { value: 0 };
+    const showFront = { value: TREE_BASE_Y };
+    const climbingLight = `
+      uniform float uShowLight;
+      uniform float uShowFront;
+      float climbingGlow(float height) {
+        float lit = smoothstep(height - 0.55, height + 0.55, uShowFront);
+        float distanceToFront = (height - uShowFront) * 0.85;
+        float halo = exp(-distanceToFront * distanceToFront);
+        return mix(1.0, 0.42 + 0.96 * lit + 0.84 * halo, uShowLight);
+      }
+    `;
+
     const fairyMat = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
         uMorph: { value: 0 },
         uColor: { value: THEMES[0].fairyCol.clone() },
+        uShowLight: showLight,
+        uShowFront: showFront,
         uPixelRatio: pointPixelRatio
       },
       vertexShader: `
@@ -1487,13 +1508,16 @@
         uniform float uMorph;
         uniform float uPixelRatio;
         varying float vGlow;
+        ${climbingLight}
         void main() {
           float m = smoothstep(0.0, 1.0, uMorph);
           vec3 pos = mix(position, aScatter, m);
           vec4 mv = modelViewMatrix * vec4(pos, 1.0);
           gl_Position = projectionMatrix * mv;
           vGlow = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * 2.4 + aPhase * 5.0), 2.0);
-          gl_PointSize = aSize * (0.85 + 0.35 * vGlow) * uPixelRatio * (15.5 / -mv.z);
+          float showGlow = climbingGlow(position.y);
+          gl_PointSize = aSize * (0.85 + 0.35 * vGlow) * (0.80 + 0.20 * showGlow) * uPixelRatio * (15.5 / -mv.z);
+          vGlow *= showGlow;
         }
       `,
       fragmentShader: `
@@ -1567,8 +1591,10 @@
     const ribbonVertexShader = `
       varying vec2 vUv;
       varying float vFacing;
+      varying float vHeight;
       void main() {
         vUv = uv;
+        vHeight = position.y;
         vec3 radial = mat3(modelMatrix) * vec3(position.x, 0.0, position.z);
         vec2 toCamera = cameraPosition.xz - modelMatrix[3].xz;
         vFacing = dot(radial.xz, toCamera) / max(length(radial.xz) * length(toCamera), 0.001);
@@ -1580,6 +1606,8 @@
       uniforms: {
         uTime: { value: 0 },
         uOpacity: { value: 1.0 },
+        uShowLight: showLight,
+        uShowFront: showFront,
         uColor: { value: THEMES[0].ribbonMain.clone() }
       },
       vertexShader: ribbonVertexShader,
@@ -1589,13 +1617,15 @@
         uniform vec3 uColor;
         varying vec2 vUv;
         varying float vFacing;
+        varying float vHeight;
+        ${climbingLight}
         void main() {
           float flow = 0.70 + 0.30 * sin(vUv.x * 38.0 - uTime * 2.8);
           float comet = pow(0.5 + 0.5 * sin(vUv.x * 14.0 - uTime * 2.1), 8.0);
           vec3 finalCol = mix(uColor, vec3(1.02, 1.05, 1.10), 0.16 + comet * 0.32) * flow;
           float fade = smoothstep(0.0, 0.11, vUv.x) * (1.0 - smoothstep(0.90, 1.0, vUv.x));
           float facing = mix(0.30, 1.0, smoothstep(-0.6, 0.6, vFacing));
-          gl_FragColor = vec4(finalCol, fade * facing * uOpacity * 0.69);
+          gl_FragColor = vec4(finalCol, fade * facing * uOpacity * 0.69 * climbingGlow(vHeight));
         }
       `,
       transparent: true,
@@ -2217,6 +2247,7 @@
         depthWrite: false
       });
       const line = new THREE.Line(mGeo, mMat);
+      line.frustumCulled = false;
       scene.add(line);
       meteors.push({
         line,
@@ -2226,22 +2257,28 @@
         progress: 0,
         start: new THREE.Vector3(),
         dir: new THREE.Vector3(),
-        len: 5.5
+        len: 5.5,
+        travel: 32
       });
     }
 
-    function launchMeteor(m) {
+    function launchMeteor(m, screenPoint) {
       m.active = true;
       m.progress = 0;
       const forward = new THREE.Vector3();
       camera.getWorldDirection(forward);
       const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
 
-      const side = (Math.random() - 0.5) * 44;
-      const dist = 42 + Math.random() * 18;
-      const height = 13 + Math.random() * 14;
-      m.start.copy(camera.position).addScaledVector(forward, dist).addScaledVector(right, side);
-      m.start.y = height;
+      const side = screenPoint ? screenPoint[0] : (Math.random() - 0.5) * 44;
+      if (screenPoint) {
+        const direction = new THREE.Vector3(side, screenPoint[1], 0.5).unproject(camera).sub(camera.position).normalize();
+        m.start.copy(camera.position).addScaledVector(direction, 50);
+        m.travel = isMobile ? 15 : 26;
+      } else {
+        m.start.copy(camera.position).addScaledVector(forward, 42 + Math.random() * 18).addScaledVector(right, side);
+        m.start.y = 13 + Math.random() * 14;
+        m.travel = 32;
+      }
 
       const sweepDir = side > 0 ? -1 : 1;
       m.dir.copy(right).multiplyScalar(sweepDir * (0.9 + Math.random() * 0.5))
@@ -2274,7 +2311,7 @@
             m.timer = i < 3 ? (4.5 + Math.random() * 5.5) : 999;
             continue;
           }
-          const dist = m.progress * 32.0;
+          const dist = m.progress * m.travel;
           const head = m.start.clone().addScaledVector(m.dir, dist);
           const tail = head.clone().addScaledVector(m.dir, -m.len * Math.sin(m.progress * Math.PI));
           const arr = m.line.geometry.attributes.position.array;
@@ -2565,11 +2602,11 @@
     const palettePopover = document.getElementById('palette-popover');
     let pillTimer = null;
 
-    function showStatus(text) {
+    function showStatus(text, duration = 2000) {
       statusPill.textContent = text;
       statusPill.classList.add('visible');
       clearTimeout(pillTimer);
-      pillTimer = setTimeout(() => statusPill.classList.remove('visible'), 2000);
+      pillTimer = setTimeout(() => statusPill.classList.remove('visible'), duration);
     }
 
     function applyThemeUI(idx) {
@@ -2610,7 +2647,42 @@
       togglePalette();
     });
 
+    const LIGHT_SHOW_DURATION = 12;
+    let lightShow = null;
+    const lightShowCues = [
+      [0.9, () => spawnOceanRing(treeGroup.position, true)],
+      [4.4, () => spawnOceanRing(treeGroup.position, true)],
+      [8.15, () => launchMeteor(meteors[5], [0.78, 0.62])],
+      [8.9, () => launchMeteor(meteors[6], [-0.84, 0.49])],
+      [9.65, () => launchMeteor(meteors[7], [0.65, 0.73])]
+    ];
+
+    function startLightShow() {
+      if (lightShow) return;
+      const previousMode = STATE.mode;
+      const previousPhoto = STATE.focusedPhotoIdx;
+      setMode('TREE');
+      lightShow = { startedAt: performance.now(), nextCue: 0, previousMode, previousPhoto };
+      showStatus('✌ 极光灯光秀开始');
+    }
+
+    function updateLightShow() {
+      if (!lightShow) return -1;
+      const show = lightShow;
+      const time = (performance.now() - show.startedAt) / 1000;
+      while (show.nextCue < lightShowCues.length && time >= lightShowCues[show.nextCue][0]) {
+        const [at, playCue] = lightShowCues[show.nextCue];
+        if (time - at < 0.7) playCue();
+        show.nextCue++;
+      }
+      if (time < LIGHT_SHOW_DURATION) return time;
+      setMode(show.previousMode, show.previousPhoto);
+      showStatus('灯光秀结束 · 松开后再比 ✌ 可重播');
+      return -1;
+    }
+
     function setMode(newMode, photoIdx = -1) {
+      lightShow = null;
       STATE.mode = newMode;
       if (newMode === 'TREE') {
         STATE.targetMorph = 0;
@@ -2860,26 +2932,49 @@
     const handCtx = handCanvas.getContext('2d');
     const btnGesture = document.getElementById('btn-gesture');
     let handsInstance = null, mediaStream = null, handLoopId = null, lastInfer = 0, lastG = '', stableFrames = 0;
+    let gestureStarting = false;
+    const peaceGesture = { since: null, releasedAt: null, latched: false };
 
     function loadScript(src) {
       return new Promise((resolve, reject) => {
         if (document.querySelector(`script[src="${src}"]`)) return resolve();
         const s = document.createElement('script');
-        s.src = src; s.crossOrigin = 'anonymous'; s.onload = resolve; s.onerror = reject;
+        s.src = src; s.crossOrigin = 'anonymous'; s.onload = resolve;
+        s.onerror = (event) => { s.remove(); reject(event); };
         document.head.appendChild(s);
       });
     }
     function classifyGesture(lm) {
       const wrist = lm[0];
       const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-      let ext = 0;
-      for (const [tip, pip] of [[8,6],[12,10],[16,14],[20,18]]) {
-        if (dist(lm[tip], wrist) > dist(lm[pip], wrist) * 1.12) ext++;
+      const fingers = [5, 9, 13, 17].map((base) => (
+        dist(lm[base + 3], wrist) > dist(lm[base + 1], wrist) * 1.12
+      ));
+      const extended = fingers.filter(Boolean).length;
+      if (extended === 2 && fingers[0] && fingers[1]) {
+        const palmWidth = dist(lm[5], lm[17]);
+        const fingertipsApart = dist(lm[8], lm[12]) > palmWidth * 0.22;
+        const thumbApart = dist(lm[4], lm[8]) > palmWidth * 0.30;
+        if (palmWidth > 0.015 && fingertipsApart && thumbApart) return 'PEACE';
       }
-      if (dist(lm[4], lm[8]) < 0.065 && ext >= 2) return 'PINCH';
-      if (ext >= 4) return 'OPEN';
-      if (ext <= 1) return 'FIST';
+      if (dist(lm[4], lm[8]) < 0.065 && extended >= 2) return 'PINCH';
+      if (extended >= 4) return 'OPEN';
+      if (extended <= 1) return 'FIST';
       return 'MOVE';
+    }
+
+    function updatePeaceGesture(gesture, now) {
+      if (gesture !== 'PEACE') {
+        peaceGesture.since = null;
+        peaceGesture.releasedAt ??= now;
+        if (now - peaceGesture.releasedAt >= 240) peaceGesture.latched = false;
+        return false;
+      }
+      peaceGesture.releasedAt = null;
+      peaceGesture.since ??= now;
+      if (peaceGesture.latched || stableFrames < 4 || now - peaceGesture.since < 320) return false;
+      peaceGesture.latched = true;
+      return true;
     }
     function drawHand(lm) {
       handCtx.clearRect(0, 0, handCanvas.width, handCanvas.height);
@@ -2902,29 +2997,31 @@
     }
     function onHandResults(res) {
       if (!STATE.handActive) return;
-      if (res.multiHandLandmarks && res.multiHandLandmarks.length > 0) {
-        const lm = res.multiHandLandmarks[0];
-        drawHand(lm);
+      const lm = res.multiHandLandmarks?.[0];
+      drawHand(lm);
+      if (lm) {
         STATE.handRotY = (0.5 - lm[9].x) * 4.2;
         STATE.handTiltX = (lm[9].y - 0.5) * 1.0;
-        const g = classifyGesture(lm);
-        if (g === lastG) stableFrames++; else { lastG = g; stableFrames = 1; }
-        if (stableFrames === 4) {
-          if (g === 'FIST' && STATE.mode !== 'TREE') { setMode('TREE'); showStatus('握拳聚合'); }
-          else if (g === 'OPEN' && STATE.mode !== 'SCATTER') { setMode('SCATTER'); showStatus('张开 · 星河绽放'); }
-          else if (g === 'PINCH' && photoCards.length > 0) {
-            setMode('FOCUS', (STATE.focusedPhotoIdx + 1) % photoCards.length);
-            showStatus('捏合 · 聚焦照片');
-          }
-        }
-      } else {
-        handCtx.clearRect(0, 0, handCanvas.width, handCanvas.height);
+      }
+      const gesture = lm ? classifyGesture(lm) : 'NONE';
+      stableFrames = gesture === lastG ? stableFrames + 1 : 1;
+      lastG = gesture;
+      if (updatePeaceGesture(gesture, performance.now())) startLightShow();
+      if (lightShow || stableFrames !== 4) return;
+
+      if (gesture === 'FIST' && STATE.mode !== 'TREE') { setMode('TREE'); showStatus('握拳聚合'); }
+      else if (gesture === 'OPEN' && STATE.mode !== 'SCATTER') { setMode('SCATTER'); showStatus('张开 · 星河绽放'); }
+      else if (gesture === 'PINCH' && photoCards.length > 0) {
+        setMode('FOCUS', (STATE.focusedPhotoIdx + 1) % photoCards.length);
+        showStatus('捏合 · 聚焦照片');
       }
     }
     async function startGesture() {
+      if (gestureStarting || STATE.handActive) return;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         showStatus('需在 HTTPS 网址下启用摄像头'); return;
       }
+      gestureStarting = true;
       camPanel.classList.add('active');
       showStatus('正在唤醒隔空手势...');
       try {
@@ -2941,24 +3038,33 @@
         }
         STATE.handActive = true;
         btnGesture.classList.add('active');
-        showStatus('握拳聚合 · 张开绽放 · 捏合看照片');
+        showStatus('✌ 灯光秀 · 握拳聚合 · 张手散开 · 捏合照片', 4200);
         const loop = async (ts) => {
           if (!STATE.handActive) return;
           if (ts - lastInfer > 68 && videoEl.readyState >= 2) {
             lastInfer = ts;
             try { await handsInstance.send({ image: videoEl }); } catch (_) {}
           }
-          handLoopId = requestAnimationFrame(loop);
+          if (STATE.handActive) handLoopId = requestAnimationFrame(loop);
         };
         handLoopId = requestAnimationFrame(loop);
       } catch (err) {
         stopGesture();
         showStatus('摄像头或手势模型启动失败');
+      } finally {
+        gestureStarting = false;
       }
     }
     function stopGesture() {
       STATE.handActive = false;
       if (handLoopId) cancelAnimationFrame(handLoopId);
+      handLoopId = null;
+      lastInfer = 0;
+      lastG = '';
+      stableFrames = 0;
+      peaceGesture.since = null;
+      peaceGesture.releasedAt = null;
+      peaceGesture.latched = false;
       if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
       videoEl.srcObject = null;
       camPanel.classList.remove('active');
@@ -3092,11 +3198,27 @@
     const tmpVec = new THREE.Vector3();
     const pureWhite = new THREE.Color(0xffffff);
     const focusTarget = new THREE.Vector3();
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     function animate() {
       requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
+      const frameTime = clock.getDelta();
+      const dt = Math.min(frameTime, 0.05);
       const elapsed = clock.elapsedTime;
+      const showTime = updateLightShow();
+      const effectsDt = showTime >= 0 ? Math.min(frameTime, 0.18) : dt;
+      const smoothstep = THREE.MathUtils.smoothstep;
+      const showOut = 1 - smoothstep(showTime, 9.7, LIGHT_SHOW_DURATION);
+      const starShow = smoothstep(showTime, 3.5, 4.7) * showOut;
+      showLight.value = smoothstep(showTime, 0, 0.8) * showOut;
+      showFront.value = TREE_BASE_Y + THREE.MathUtils.lerp(-0.9, TREE_HEIGHT + 0.9, smoothstep(showTime, 0.8, 4.5));
+      skyUniforms.uShowAurora.value = smoothstep(showTime, 3.5, 7.7) * showOut;
+
+      const showZoom = reducedMotion.matches ? 1 : 1 - 0.09 * smoothstep(showTime, 0.4, 3.7) * showOut;
+      if (Math.abs(camera.zoom - showZoom) > 0.0002) {
+        camera.zoom = THREE.MathUtils.lerp(camera.zoom, showZoom, Math.min(1, dt * 4.0));
+        camera.updateProjectionMatrix();
+      }
 
       // 6 套高定配色全场景丝滑联动插值
       const theme = THEMES[STATE.themeIdx];
@@ -3137,6 +3259,7 @@
       }
       starMat.color.copy(starTargetCol).lerp(pureWhite, 0.58);
       starMat.emissive.copy(starTargetCol).lerp(pureWhite, 0.52);
+      starMat.emissiveIntensity = 0.46 + 0.40 * starShow;
       starRaysSprite.material.color.copy(starTargetCol).lerp(pureWhite, 0.35);
       crystalMat.emissive.lerp(theme.aurA, lerpSpd);
       keyLightA.color.lerp(theme.aurB, lerpSpd);
@@ -3150,7 +3273,7 @@
       bioMat.uniforms.uTime.value = elapsed;
       bioMat.uniforms.uColor.value.copy(skyUniforms.uAurA.value);
       bioMat.uniforms.uTint.value.copy(dustMat.uniforms.uTint.value);
-      updateMeteors(dt);
+      updateMeteors(effectsDt);
 
       STATE.morphProgress += (STATE.targetMorph - STATE.morphProgress) * Math.min(1, dt * 2.8);
       const m = THREE.MathUtils.smoothstep(STATE.morphProgress, 0, 1);
@@ -3213,7 +3336,7 @@
         cr.rotation.y = elapsed * 0.9 + cr.userData.phase;
       }
 
-      if (STATE.handActive) {
+      if (STATE.handActive && !lightShow) {
         treeGroup.rotation.y += (STATE.handRotY - treeGroup.rotation.y) * dt * 2.4;
         treeGroup.rotation.x += (STATE.handTiltX * 0.16 - treeGroup.rotation.x) * dt * 2.4;
       } else if (STATE.mode !== 'FOCUS') {
@@ -3227,8 +3350,9 @@
 
       const starViewAngle = Math.atan2(camera.position.x - treeGroup.position.x, camera.position.z - treeGroup.position.z);
       starMesh.rotation.y = starViewAngle - treeGroup.rotation.y + 0.16 * Math.sin(elapsed * 0.7);
-      const pulse = 1.0 + 0.07 * Math.sin(elapsed * 2.6) + beatBoost;
+      const pulse = 1.0 + 0.07 * Math.sin(elapsed * 2.6) + beatBoost + 0.38 * starShow;
       starRaysSprite.scale.set(3.2 * pulse, 3.2 * pulse, 1);
+      starRaysSprite.material.opacity = 0.58 + 0.19 * starShow;
       starMesh.scale.setScalar(1.0 + beatBoost * 0.45);
       starGroup.position.y = TREE_BASE_Y + TREE_HEIGHT + 0.48 + m * 0.75;
 
@@ -3254,7 +3378,7 @@
 
       for (let i = activeClickRings.length - 1; i >= 0; i--) {
         const r = activeClickRings[i];
-        r.age += dt;
+        r.age += effectsDt;
         if (r.age >= r.life) {
           scene.remove(r.mesh);
           r.mesh.material.dispose();
