@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07121f">
+  <title>圣诞贺卡 · 海上圣诞</title>
+  <link rel="stylesheet" href="./site.css">
+  <script type="module" src="./celebrations.js"></script>
+</head>
+<body data-page="card">
+  <header class="site-header">
+    <a class="wordmark" href="./">海上圣诞</a>
+    <nav aria-label="圣诞小站">
+      <a href="./">圣诞树</a>
+      <a href="./gifts.html">拆礼物</a>
+      <a href="./card.html" aria-current="page">写贺卡</a>
+    </nav>
+  </header>
+  <main class="card-layout" id="card-layout">
+    <section class="card-editor" id="card-editor">
+      <div class="page-intro">
+        <h1>写张圣诞贺卡</h1>
+        <p>把今晚的祝福送给一个人。</p>
+      </div>
+      <form id="card-form">
+        <label for="recipient">送给</label>
+        <input id="recipient" name="to" maxlength="24" placeholder="朋友的昵称" required>
+        <label for="message">祝福</label>
+        <textarea id="message" name="message" maxlength="140" rows="4" placeholder="写一句想对朋友说的话" required></textarea>
+        <fieldset>
+          <legend>贺卡主题</legend>
+          <div class="theme-picker">
+            <label data-theme="fir"><input type="radio" name="theme" value="fir"><span>松林</span></label>
+            <label data-theme="aurora"><input type="radio" name="theme" value="aurora" checked><span>极光</span></label>
+            <label data-theme="star"><input type="radio" name="theme" value="star"><span>星夜</span></label>
+          </div>
+        </fieldset>
+        <button class="button primary" type="submit">生成分享链接 <span aria-hidden="true">↗</span></button>
+      </form>
+      <div class="share-panel" id="share-panel" hidden>
+        <label for="share-link">贺卡链接</label>
+        <input id="share-link" readonly>
+        <div class="share-actions">
+          <button class="button secondary" id="copy-link" type="button">复制链接</button>
+          <button class="button secondary" id="share-native" type="button" hidden>分享给朋友</button>
+        </div>
+        <p class="feedback" id="share-feedback" role="status"></p>
+      </div>
+    </section>
+    <section class="card-display" aria-label="圣诞贺卡">
+      <article class="postcard" id="postcard" data-theme="aurora">
+        <span class="postcard-frame" aria-hidden="true"></span>
+        <span class="postcard-star" aria-hidden="true">✦</span>
+        <p class="postcard-title">Merry Christmas</p>
+        <p class="postcard-recipient" id="card-to">送给 · 你</p>
+        <p class="postcard-message" id="card-message">愿这个冬天，有温暖的光等着你。</p>
+        <span class="postcard-end" aria-hidden="true">✧</span>
+      </article>
+      <div class="receiver-actions" id="receiver-actions" hidden>
+        <a class="button primary" href="./card.html">我也写一张</a>
+        <a class="button secondary" href="./">去看圣诞树</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
