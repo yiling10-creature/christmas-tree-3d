@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#030711">
+  <meta name="theme-color" content="#02040a">
   <title>圣诞贺卡 · 海上圣诞</title>
-  <link rel="stylesheet" href="./site.css?v=2">
-  <script type="module" src="./celebrations.js?v=2"></script>
+  <link rel="stylesheet" href="./site.css?v=3">
+  <script type="module" src="./celebrations.js?v=3"></script>
 </head>
 <body data-page="card">
   <header class="site-header">
@@ -20,33 +20,33 @@
 
   <main class="card-layout" id="card-layout">
     <section class="card-editor" id="card-editor">
-      <div class="page-intro">
-        <p class="eyebrow">Holiday Postcard</p>
-        <h1>写张圣诞贺卡</h1>
-        <p>选一款极夜色调，把今晚的心意封存寄出。</p>
+      <div>
+        <p class="eyebrow">Bespoke Foil Atelier</p>
+        <h1>定制烫金贺卡</h1>
+        <p class="intro-sub">挑选特种棉纸与金属箔工艺，把今晚的心意封蜡寄出。</p>
       </div>
 
       <form id="card-form">
-        <label for="recipient">送给</label>
+        <label for="recipient">Recipient · 送给</label>
         <input id="recipient" name="to" maxlength="24" placeholder="朋友的昵称" required>
 
-        <label for="message">祝福语</label>
+        <label for="message">Message · 祝福语</label>
         <textarea id="message" name="message" maxlength="140" rows="4" placeholder="写一句想对 TA 说的话" required></textarea>
 
         <fieldset>
-          <legend>贺卡色调</legend>
+          <legend>Paper &amp; Foil · 纸张与烫金</legend>
           <div class="theme-picker">
-            <label data-theme="fir"><input type="radio" name="theme" value="fir"><span>松林</span></label>
-            <label data-theme="aurora"><input type="radio" name="theme" value="aurora" checked><span>极光</span></label>
-            <label data-theme="star"><input type="radio" name="theme" value="star"><span>星夜</span></label>
+            <label data-theme="fir"><input type="radio" name="theme" value="fir"><span>翡翠烫金</span></label>
+            <label data-theme="aurora"><input type="radio" name="theme" value="aurora" checked><span>极光银箔</span></label>
+            <label data-theme="star"><input type="radio" name="theme" value="star"><span>丝绒玫金</span></label>
           </div>
         </fieldset>
 
-        <button class="button primary" type="submit">生成专属分享链接 <span aria-hidden="true">↗</span></button>
+        <button class="button primary" type="submit">封蜡并生成专属链接 <span aria-hidden="true">↗</span></button>
       </form>
 
       <div class="share-panel" id="share-panel" hidden>
-        <label for="share-link">专属贺卡链接</label>
+        <label for="share-link">Share Link · 专属贺卡链接</label>
         <input id="share-link" readonly>
         <div class="share-actions">
           <button class="button secondary" id="copy-link" type="button">复制链接</button>
@@ -58,16 +58,40 @@
 
     <section class="card-display" aria-label="圣诞贺卡">
       <article class="postcard" id="postcard" data-theme="aurora">
+        <div class="postcard-grain" aria-hidden="true"></div>
+        <div class="postcard-sheen" aria-hidden="true"></div>
         <span class="postcard-frame" aria-hidden="true"></span>
+
+        <!-- 四角精致雕花烫金角饰 -->
+        <svg class="corner-ornament tl" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+          <path d="M2 22V8a6 6 0 0 1 6-6h14M6 16V9a3 3 0 0 1 3-3h7M10 10l4 4"/>
+          <circle cx="8" cy="8" r="1.4" fill="currentColor"/>
+        </svg>
+        <svg class="corner-ornament tr" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+          <path d="M2 22V8a6 6 0 0 1 6-6h14M6 16V9a3 3 0 0 1 3-3h7M10 10l4 4"/>
+          <circle cx="8" cy="8" r="1.4" fill="currentColor"/>
+        </svg>
+        <svg class="corner-ornament bl" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+          <path d="M2 22V8a6 6 0 0 1 6-6h14M6 16V9a3 3 0 0 1 3-3h7M10 10l4 4"/>
+          <circle cx="8" cy="8" r="1.4" fill="currentColor"/>
+        </svg>
+        <svg class="corner-ornament br" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+          <path d="M2 22V8a6 6 0 0 1 6-6h14M6 16V9a3 3 0 0 1 3-3h7M10 10l4 4"/>
+          <circle cx="8" cy="8" r="1.4" fill="currentColor"/>
+        </svg>
+
         <span class="postcard-star" aria-hidden="true">✦</span>
         <p class="postcard-title">Merry Christmas</p>
         <span class="postcard-divider" aria-hidden="true"></span>
         <p class="postcard-recipient" id="card-to">送给 · 你</p>
         <p class="postcard-message" id="card-message">愿这个冬天，有温暖的光等着你。</p>
-        <span class="postcard-end" aria-hidden="true">Aurora Ocean · Winter</span>
+
+        <div class="wax-seal" aria-hidden="true"><span>✦</span></div>
+        <span class="postcard-end" aria-hidden="true">Aurora Ocean · Winter Edition</span>
       </article>
+
       <div class="receiver-actions" id="receiver-actions" hidden>
-        <a class="button primary" href="./card.html">我也写一张</a>
+        <a class="button primary" href="./card.html">我也定制一张</a>
         <a class="button secondary" href="./">去看 3D 圣诞树</a>
       </div>
     </section>
