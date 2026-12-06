@@ -138,51 +138,53 @@ button { cursor: pointer; }
   box-shadow: 0 0 18px rgba(223, 189, 120, 0.18);
 }
 
-/* ==================== 高定珠宝材质色板 ==================== */
+/* ==================== 高定珠宝材质色板（克制暗调 · 绝不刺眼） ==================== */
 [data-theme="fir"] {
-  --foil-1: #fff6dc;
-  --foil-2: #e2be74;
-  --foil-3: #967032;
-  --tint: #ecd298;
-  --paper-1: #10322a;
-  --paper-2: #071916;
-  --paper-3: #040d0c;
-  --glow: rgba(112, 214, 168, 0.34);
-  --glow-hi: rgba(226, 190, 116, 0.32);
-  --seal-1: #c99748;
-  --seal-2: #6f4818;
+  --foil-1: #efe0bd;
+  --foil-2: #bfa060;
+  --foil-3: #785b29;
+  --tint: #d8c08c;
+  --paper-1: #0b241e;
+  --paper-2: #061412;
+  --paper-3: #030a09;
+  --glow: rgba(84, 178, 138, 0.18);
+  --glow-hi: rgba(196, 162, 98, 0.18);
+  --seal-1: #a47938;
+  --seal-2: #543511;
 }
 
 [data-theme="aurora"] {
-  --foil-1: #ffffff;
-  --foil-2: #b4e2ff;
-  --foil-3: #5d98c4;
-  --tint: #cdeeff;
-  --paper-1: #102945;
-  --paper-2: #081529;
-  --paper-3: #040a16;
-  --glow: rgba(118, 216, 255, 0.38);
-  --glow-hi: rgba(162, 245, 225, 0.28);
-  --seal-1: #5a9bc4;
-  --seal-2: #1f4469;
+  --foil-1: #e4f1fb;
+  --foil-2: #8ab8d8;
+  --foil-3: #49759a;
+  --tint: #b4d5ec;
+  --paper-1: #0b1e34;
+  --paper-2: #061020;
+  --paper-3: #030711;
+  --glow: rgba(94, 178, 224, 0.2);
+  --glow-hi: rgba(128, 206, 200, 0.16);
+  --seal-1: #477ea3;
+  --seal-2: #193654;
 }
 
 [data-theme="star"] {
-  --foil-1: #fff0ea;
-  --foil-2: #eab2b8;
-  --foil-3: #9c5b6a;
-  --tint: #f8d2d8;
-  --paper-1: #2a183a;
-  --paper-2: #140b22;
-  --paper-3: #090512;
-  --glow: rgba(232, 146, 196, 0.36);
-  --glow-hi: rgba(234, 178, 184, 0.32);
-  --seal-1: #b86c7c;
-  --seal-2: #582334;
+  --foil-1: #f2deda;
+  --foil-2: #c99299;
+  --foil-3: #7e4956;
+  --tint: #dfb8bf;
+  --paper-1: #1e112b;
+  --paper-2: #0f0819;
+  --paper-3: #06030d;
+  --glow: rgba(186, 114, 158, 0.2);
+  --glow-hi: rgba(202, 148, 156, 0.18);
+  --seal-1: #945262;
+  --seal-2: #441926;
 }
 
-/* ==================== 按钮系统 ==================== */
+/* ==================== 按钮系统（暗调金属丝绸质感 + 扫光动效） ==================== */
 .button {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -192,23 +194,40 @@ button { cursor: pointer; }
   padding: 10px 24px;
   border-radius: 999px;
   border: 1px solid transparent;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   font-weight: 500;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
   text-decoration: none;
-  transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s ease, box-shadow 0.3s ease, background 0.3s ease;
+}
+
+.button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 245, 220, 0.18) 50%, transparent 75%);
+  transform: translateX(-120%);
+  transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+
+.button:hover::after {
+  transform: translateX(120%);
 }
 
 .button.primary {
-  color: #0b101b;
-  background: linear-gradient(135deg, #fff5dc 0%, #e6c687 52%, #c9e8ff 100%);
-  border-color: rgba(255, 255, 255, 0.55);
-  box-shadow: 0 10px 28px rgba(226, 194, 130, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  color: #f3e8d2;
+  background: linear-gradient(135deg, rgba(168, 134, 78, 0.30) 0%, rgba(56, 98, 134, 0.32) 100%);
+  border-color: rgba(220, 192, 138, 0.38);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 244, 220, 0.18);
 }
 
 .button.primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 36px rgba(226, 194, 130, 0.38), inset 0 1px 0 #ffffff;
+  color: #ffffff;
+  background: linear-gradient(135deg, rgba(190, 152, 90, 0.42) 0%, rgba(74, 126, 168, 0.42) 100%);
+  border-color: rgba(235, 210, 160, 0.56);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), 0 0 22px rgba(196, 164, 102, 0.16);
 }
 
 .button.secondary {
@@ -405,16 +424,22 @@ button { cursor: pointer; }
   min-height: 100dvh;
 }
 
-/* 左侧烟熏黑曜石工作台 */
+/* 左侧烟熏黑曜石工作台（丝滑入场动效） */
 .card-editor {
   position: relative;
   padding: clamp(24px, 3vw, 34px);
   border-radius: 26px;
-  background: linear-gradient(160deg, rgba(12, 19, 34, 0.72), rgba(5, 9, 19, 0.84));
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(26px) saturate(140%);
-  -webkit-backdrop-filter: blur(26px) saturate(140%);
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: linear-gradient(160deg, rgba(10, 15, 28, 0.76), rgba(4, 7, 15, 0.88));
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(26px) saturate(130%);
+  -webkit-backdrop-filter: blur(26px) saturate(130%);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: panel-rise 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes panel-rise {
+  from { opacity: 0; transform: translateY(22px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .card-editor h1 {
@@ -550,9 +575,10 @@ legend { margin-bottom: 8px; padding: 0; }
   letter-spacing: 0.05em;
 }
 
-/* ==================== 实体质感 400g 棉纸烫金明信片 ==================== */
+/* ==================== 实体质感 400g 棉纸烫金明信片（暗调柔光 + 周期箔光流转） ==================== */
 .card-display {
   perspective: 1200px;
+  animation: panel-rise 0.85s 0.12s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .postcard {
@@ -564,25 +590,34 @@ legend { margin-bottom: 8px; padding: 0; }
   min-height: clamp(440px, 50vw, 570px);
   padding: clamp(46px, 6vw, 72px) clamp(32px, 5vw, 56px);
   border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   color: var(--tint);
   text-align: center;
   overflow: hidden;
   overflow-wrap: anywhere;
-  /* 丝绒棉纸深邃底色 + 跟随鼠标的金属箔漫反射高光 */
   background:
-    radial-gradient(ellipse at var(--mx, 50%) var(--my, 15%), var(--glow-hi) 0%, transparent 52%),
-    radial-gradient(ellipse at 50% 100%, var(--glow) 0%, transparent 60%),
+    radial-gradient(ellipse at var(--mx, 50%) var(--my, 18%), var(--glow-hi) 0%, transparent 50%),
+    radial-gradient(ellipse at 50% 100%, var(--glow) 0%, transparent 58%),
     linear-gradient(152deg, var(--paper-1) 0%, var(--paper-2) 55%, var(--paper-3) 100%);
   box-shadow:
-    0 34px 90px rgba(0, 0, 0, 0.68),
-    0 12px 32px rgba(0, 0, 0, 0.5),
-    0 0 55px var(--glow),
-    inset 0 1px 1px rgba(255, 255, 255, 0.34),
-    inset 0 -1px 2px rgba(0, 0, 0, 0.65);
+    0 34px 90px rgba(0, 0, 0, 0.74),
+    0 12px 32px rgba(0, 0, 0, 0.56),
+    0 0 36px var(--glow),
+    inset 0 1px 1px rgba(255, 255, 255, 0.2),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.72);
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform 0.2s ease-out, box-shadow 0.45s ease;
+  transition: transform 0.22s ease-out, box-shadow 0.45s ease;
   will-change: transform;
+  animation: card-breathe 6.5s ease-in-out infinite;
+}
+
+.postcard:hover {
+  animation-play-state: paused;
+}
+
+@keyframes card-breathe {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -7px; }
 }
 
 /* 实体特种美术棉纸细腻肌理（SVG 微颗粒噪点） */
@@ -590,26 +625,44 @@ legend { margin-bottom: 8px; padding: 0; }
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.14;
+  opacity: 0.16;
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* 跟随倾斜移动的对角线金属箔扫光 */
+/* 周期性月光金属箔扫光 + 鼠标跟随反光 */
 .postcard-sheen {
   position: absolute;
-  inset: -40%;
+  inset: -45%;
   pointer-events: none;
   background: linear-gradient(
     118deg,
-    transparent 38%,
-    rgba(255, 255, 255, 0.04) 45%,
-    rgba(255, 255, 255, 0.16) 50%,
-    rgba(255, 255, 255, 0.04) 55%,
-    transparent 62%
+    transparent 40%,
+    rgba(255, 250, 238, 0.025) 46%,
+    rgba(255, 250, 238, 0.095) 50%,
+    rgba(255, 250, 238, 0.025) 54%,
+    transparent 60%
   );
-  transform: translate(calc((var(--mx-num, 50) - 50) * 0.6%), calc((var(--my-num, 50) - 50) * 0.4%));
-  transition: transform 0.15s ease-out;
+  animation: auto-foil-sweep 8.5s ease-in-out infinite;
+}
+
+@keyframes auto-foil-sweep {
+  0%, 100% { transform: translate(-36%, -18%); }
+  50% { transform: translate(36%, 18%); }
+}
+
+.postcard.is-theme-flash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, var(--glow-hi), transparent 72%);
+  animation: theme-ripple 0.65s ease-out forwards;
+}
+
+@keyframes theme-ripple {
+  from { opacity: 0.85; transform: scale(0.85); }
+  to { opacity: 0; transform: scale(1.25); }
 }
 
 /* 烫金双层雕花细框 + 四角巴洛克星纹 SVG */
@@ -639,28 +692,34 @@ legend { margin-bottom: 8px; padding: 0; }
 /* 金属箔质感文字 */
 .postcard-star {
   position: relative;
-  font-size: clamp(1.5rem, 3.2vw, 2.1rem);
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
   line-height: 1;
   background: linear-gradient(135deg, var(--foil-1) 0%, var(--foil-2) 55%, var(--foil-3) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 14px var(--glow-hi));
+  filter: drop-shadow(0 0 8px var(--glow-hi));
   margin-bottom: 6px;
+  animation: star-pulse 4.2s ease-in-out infinite;
+}
+
+@keyframes star-pulse {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.85; }
+  50% { transform: scale(1.1) rotate(8deg); opacity: 1; }
 }
 
 .postcard-title {
   position: relative;
   margin: 0 0 22px;
   font-family: var(--font-script);
-  font-size: clamp(2.5rem, 5vw, 3.55rem);
+  font-size: clamp(2.4rem, 4.8vw, 3.4rem);
   font-weight: 400;
   line-height: 1.08;
-  background: linear-gradient(125deg, var(--foil-3) 0%, var(--foil-1) 34%, var(--foil-2) 66%, var(--foil-1) 100%);
+  background: linear-gradient(125deg, var(--foil-3) 0%, var(--foil-1) 36%, var(--foil-2) 68%, var(--foil-1) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 2px 18px var(--glow-hi));
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.5));
 }
 
 .postcard-divider {
@@ -668,14 +727,14 @@ legend { margin-bottom: 8px; padding: 0; }
   height: 1px;
   margin: 0 auto 22px;
   background: linear-gradient(90deg, transparent, var(--foil-2), transparent);
-  opacity: 0.7;
+  opacity: 0.55;
 }
 
 .postcard-recipient {
   position: relative;
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 0.96rem;
+  font-size: 0.94rem;
   font-weight: 500;
   letter-spacing: 0.2em;
   color: var(--foil-1);
@@ -683,19 +742,20 @@ legend { margin-bottom: 8px; padding: 0; }
 
 .postcard-message {
   position: relative;
-  max-width: 26ch;
+  max-width: 22ch;
   margin: 16px 0 30px;
-  color: rgba(248, 251, 255, 0.94);
+  color: rgba(238, 243, 250, 0.88);
   white-space: pre-wrap;
+  text-wrap: balance;
   font-family: var(--font-serif);
   font-weight: 400;
-  font-size: clamp(1.04rem, 2.2vw, 1.22rem);
+  font-size: clamp(1rem, 2.1vw, 1.18rem);
   line-height: 1.92;
   letter-spacing: 0.06em;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
 }
 
-/* 3D 浮雕火漆印章 */
+/* 3D 浮雕火漆印章 + 封蜡盖章弹性动效 */
 .wax-seal {
   position: relative;
   width: 48px;
@@ -704,14 +764,25 @@ legend { margin-bottom: 8px; padding: 0; }
   display: grid;
   place-items: center;
   background:
-    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.42), transparent 34%),
-    radial-gradient(circle at 50% 50%, var(--seal-1) 0%, var(--seal-2) 78%, #160a0d 100%);
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.28), transparent 36%),
+    radial-gradient(circle at 50% 50%, var(--seal-1) 0%, var(--seal-2) 78%, #100709 100%);
   box-shadow:
-    0 8px 18px rgba(0, 0, 0, 0.55),
-    inset 0 2px 4px rgba(255, 255, 255, 0.35),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.55),
-    0 0 0 3px rgba(255, 255, 255, 0.06);
+    0 8px 18px rgba(0, 0, 0, 0.62),
+    inset 0 2px 4px rgba(255, 255, 255, 0.26),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.6),
+    0 0 0 3px rgba(255, 255, 255, 0.05);
   margin-bottom: 12px;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.postcard.is-stamped .wax-seal {
+  animation: wax-stamp 0.58s cubic-bezier(0.2, 1.35, 0.4, 1) both;
+}
+
+@keyframes wax-stamp {
+  0% { transform: scale(1.45); box-shadow: 0 0 0 0 var(--foil-2); }
+  45% { transform: scale(0.86); }
+  100% { transform: scale(1); box-shadow: 0 0 0 18px transparent, 0 8px 18px rgba(0, 0, 0, 0.62); }
 }
 
 .wax-seal::before {
