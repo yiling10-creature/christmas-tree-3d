@@ -41,6 +41,8 @@ async function initGifts3D() {
 
   const THREE = await import('three');
   const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+  const { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js');
+  const { Reflector } = await import('three/addons/objects/Reflector.js');
   const { EffectComposer } = await import('three/addons/postprocessing/EffectComposer.js');
   const { RenderPass } = await import('three/addons/postprocessing/RenderPass.js');
   const { UnrealBloomPass } = await import('three/addons/postprocessing/UnrealBloomPass.js');
@@ -48,7 +50,8 @@ async function initGifts3D() {
   const isMobile = window.innerWidth < 768;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x040814, 0.032);
+  scene.background = new THREE.Color(0x040814);
+  scene.fog = new THREE.FogExp2(0x040814, 0.048);
 
   const camera = new THREE.PerspectiveCamera(
     isMobile ? 48 : 36,
@@ -56,13 +59,13 @@ async function initGifts3D() {
     0.1,
     120
   );
-  camera.position.set(0, isMobile ? 2.8 : 2.35, isMobile ? 11.8 : 9.4);
+  camera.position.set(0, isMobile ? 3.0 : 2.55, isMobile ? 12.2 : 9.8);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 0.86;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   stageEl.appendChild(renderer.domElement);
@@ -75,27 +78,27 @@ async function initGifts3D() {
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(
     new THREE.Vector2(window.innerWidth, window.innerHeight),
-    0.42,
-    0.45,
-    0.78
+    0.26,
+    0.34,
+    0.82
   );
   composer.addPass(bloom);
 
-  // 奢华展柜级三点布光
-  scene.add(new THREE.AmbientLight(0xcbe2ff, 0.4));
+  // 奢华暗调展柜级三点布光（柔和立体、绝不过亮）
+  scene.add(new THREE.AmbientLight(0xa8c4e8, 0.28));
 
-  const keyLight = new THREE.SpotLight(0xfff1dc, 42, 32, Math.PI * 0.32, 0.65, 1.4);
+  const keyLight = new THREE.SpotLight(0xffe8cc, 26, 32, Math.PI * 0.3, 0.7, 1.5);
   keyLight.position.set(5, 10, 7);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
   keyLight.shadow.bias = -0.0005;
   scene.add(keyLight);
 
-  const rimCyan = new THREE.PointLight(0x6fd4ff, 14, 24);
+  const rimCyan = new THREE.PointLight(0x56b8e8, 9, 24);
   rimCyan.position.set(-7, 4, -4);
   scene.add(rimCyan);
 
-  const rimRose = new THREE.PointLight(0xf2a0d4, 12, 24);
+  const rimRose = new THREE.PointLight(0xd684b8, 8, 24);
   rimRose.position.set(7, 3.5, -4);
   scene.add(rimRose);
 
@@ -133,10 +136,25 @@ async function initGifts3D() {
     return tex;
   }
 
+  // 圆形柔光粒子贴图（彻底告别方形像素点）
+  function createSoftCircleTexture() {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.35, 'rgba(235,246,255,0.65)');
+    g.addColorStop(1, 'rgba(200,230,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  }
+
   const velvetBump = createMicroNoiseTexture(256, 48);
   const brushedBump = createBrushedMetalTexture();
+  const softCircleTex = createSoftCircleTexture();
 
-  // 极夜流动极光背景穹顶
+  // 极夜流动极光背景穹顶（底部渐隐融入深蓝雾气，彻底消除生硬地平线）
   const skyMat = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 } },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -145,39 +163,55 @@ async function initGifts3D() {
       varying vec2 vUv;
       void main() {
         vec2 uv = vUv;
-        vec3 col = mix(vec3(0.025, 0.048, 0.11), vec3(0.01, 0.018, 0.048), smoothstep(0.15, 0.95, uv.y));
+        vec3 base = vec3(0.016, 0.031, 0.078);
+        vec3 col = mix(base, vec3(0.008, 0.015, 0.042), smoothstep(0.25, 0.95, uv.y));
         float t = uTime * 0.35;
         float w1 = sin(uv.x * 4.0 + t) * 0.08 + cos(uv.x * 2.1 - t * 0.7) * 0.05;
-        float b1 = exp(-pow((uv.y - (0.72 + w1)) * 6.5, 2.0));
+        float b1 = exp(-pow((uv.y - (0.68 + w1)) * 6.0, 2.0));
         float w2 = cos(uv.x * 3.4 - t * 0.8 + 1.1) * 0.07;
-        float b2 = exp(-pow((uv.y - (0.80 + w2)) * 6.0, 2.0));
-        col += vec3(0.12, 0.72, 0.78) * b1 * 0.24;
-        col += vec3(0.76, 0.36, 0.72) * b2 * 0.20;
+        float b2 = exp(-pow((uv.y - (0.76 + w2)) * 5.8, 2.0));
+        float horizonFade = smoothstep(0.22, 0.50, uv.y);
+        col += vec3(0.14, 0.76, 0.82) * b1 * 0.28 * horizonFade;
+        col += vec3(0.80, 0.38, 0.76) * b2 * 0.24 * horizonFade;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
     depthWrite: false
   });
-  const skyQuad = new THREE.Mesh(new THREE.PlaneGeometry(76, 38), skyMat);
-  skyQuad.position.set(0, 4, -22);
+  const skyQuad = new THREE.Mesh(new THREE.PlaneGeometry(80, 44), skyMat);
+  skyQuad.position.set(0, 5.5, -24);
   scene.add(skyQuad);
 
-  // 黑曜冰镜反射展台地面
-  const floorMat = new THREE.MeshPhysicalMaterial({
-    color: 0x060c19,
-    metalness: 0.72,
-    roughness: 0.18,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
-    bumpMap: velvetBump,
-    bumpScale: 0.008,
-    envMapIntensity: 1.35
+  // 真实实时镜面反射黑曜冰镜地面（Reflector + 半透烟熏黑曜玻璃表层）
+  const mirrorGeo = new THREE.CircleGeometry(14, 64);
+  const reflector = new Reflector(mirrorGeo, {
+    clipBias: 0.003,
+    textureWidth: Math.floor(window.innerWidth * (isMobile ? 0.5 : 0.75)),
+    textureHeight: Math.floor(window.innerHeight * (isMobile ? 0.5 : 0.75)),
+    color: 0x3b4d6b
   });
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(22, 72), floorMat);
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -1.25;
-  floor.receiveShadow = true;
-  scene.add(floor);
+  reflector.rotation.x = -Math.PI / 2;
+  reflector.position.y = -1.26;
+  scene.add(reflector);
+
+  // 覆盖一层边缘渐隐的烟熏黑曜石薄纱，让倒影既高级又自然融入深空雾气
+  const floorOverlayMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      varying vec2 vUv;
+      void main() {
+        float d = length(vUv - vec2(0.5)) * 2.0;
+        float alpha = mix(0.56, 1.0, smoothstep(0.28, 0.92, d));
+        gl_FragColor = vec4(0.016, 0.031, 0.078, alpha);
+      }
+    `
+  });
+  const floorOverlay = new THREE.Mesh(new THREE.CircleGeometry(14.2, 64), floorOverlayMat);
+  floorOverlay.rotation.x = -Math.PI / 2;
+  floorOverlay.position.y = -1.252;
+  scene.add(floorOverlay);
 
   // 展台微光装饰环
   const stageRing = new THREE.Mesh(
@@ -185,10 +219,10 @@ async function initGifts3D() {
     new THREE.MeshBasicMaterial({ color: 0x9ed8ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
   );
   stageRing.rotation.x = -Math.PI / 2;
-  stageRing.position.y = -1.235;
+  stageRing.position.y = -1.245;
   scene.add(stageRing);
 
-  // 构建 3D 高奢礼盒工厂函数
+  // 构建 3D 高奢礼盒工厂函数（使用 RoundedBoxGeometry 倒角捕获真实高光边缘）
   function createLuxuryGiftBox({ id, x, z, scale, boxMat, ribbonMat, innerGlowColor }) {
     const root = new THREE.Group();
     root.position.set(x, -1.22, z);
@@ -198,57 +232,65 @@ async function initGifts3D() {
     holder.scale.setScalar(scale);
     root.add(holder);
 
-    // 盒身主体（微圆角高级感倒角，用 Extrude 或叠加清晰边缘）
     const boxW = 1.48, boxH = 1.24, boxD = 1.48;
-    const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(boxW, boxH, boxD), boxMat);
+    const baseMesh = new THREE.Mesh(new RoundedBoxGeometry(boxW, boxH, boxD, 5, 0.085), boxMat);
     baseMesh.position.y = boxH / 2;
     baseMesh.castShadow = true;
     baseMesh.receiveShadow = true;
     baseMesh.userData.giftId = id;
     holder.add(baseMesh);
 
-    // 盒身十字金属缎带
-    const rThick = 0.025, rWidth = 0.22;
-    const bandA = new THREE.Mesh(new THREE.BoxGeometry(boxW + rThick, boxH + 0.008, rWidth), ribbonMat);
+    // 盒身十字金属缎带（微倒角捕获侧面高光）
+    const rThick = 0.032, rWidth = 0.23;
+    const bandA = new THREE.Mesh(new RoundedBoxGeometry(boxW + rThick, boxH + 0.01, rWidth, 3, 0.018), ribbonMat);
     bandA.position.y = boxH / 2;
     bandA.userData.giftId = id;
     holder.add(bandA);
 
-    const bandB = new THREE.Mesh(new THREE.BoxGeometry(rWidth, boxH + 0.008, boxD + rThick), ribbonMat);
+    const bandB = new THREE.Mesh(new RoundedBoxGeometry(rWidth, boxH + 0.01, boxD + rThick, 3, 0.018), ribbonMat);
     bandB.position.y = boxH / 2;
     bandB.userData.giftId = id;
     holder.add(bandB);
 
-    // 盒内发光魔法核心（打开盒盖时透出璀璨柔光）
-    const innerLight = new THREE.PointLight(innerGlowColor, 0.2, 6);
+    // 盒内发光切面水晶核（克制亮度，保留棱面质感）
+    const innerLight = new THREE.PointLight(innerGlowColor, 0.35, 6);
     innerLight.position.set(0, boxH + 0.12, 0);
     holder.add(innerLight);
 
     const innerOrb = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.26, 1),
-      new THREE.MeshBasicMaterial({ color: innerGlowColor, transparent: true, opacity: 0.0 })
+      new THREE.OctahedronGeometry(0.24, 0),
+      new THREE.MeshPhysicalMaterial({
+        color: innerGlowColor,
+        emissive: innerGlowColor,
+        emissiveIntensity: 0.72,
+        metalness: 0.35,
+        roughness: 0.08,
+        clearcoat: 1.0,
+        transparent: true,
+        opacity: 0.0
+      })
     );
-    innerOrb.position.set(0, boxH - 0.18, 0);
+    innerOrb.position.set(0, boxH - 0.12, 0);
     holder.add(innerOrb);
 
-    // 盒盖组（含 3D 丝带与雕塑感立体蝴蝶结）
+    // 盒盖组（含倒角盒盖 + 金属丝带 + 立体雕塑蝴蝶结）
     const lidGroup = new THREE.Group();
     lidGroup.position.set(0, boxH, 0);
     holder.add(lidGroup);
 
     const lidW = 1.60, lidH = 0.28, lidD = 1.60;
-    const lidMesh = new THREE.Mesh(new THREE.BoxGeometry(lidW, lidH, lidD), boxMat);
+    const lidMesh = new THREE.Mesh(new RoundedBoxGeometry(lidW, lidH, lidD, 5, 0.06), boxMat);
     lidMesh.position.y = lidH / 2;
     lidMesh.castShadow = true;
     lidMesh.userData.giftId = id;
     lidGroup.add(lidMesh);
 
-    const lidBandA = new THREE.Mesh(new THREE.BoxGeometry(lidW + 0.026, lidH + 0.02, rWidth), ribbonMat);
+    const lidBandA = new THREE.Mesh(new RoundedBoxGeometry(lidW + 0.03, lidH + 0.02, rWidth, 3, 0.016), ribbonMat);
     lidBandA.position.y = lidH / 2;
     lidBandA.userData.giftId = id;
     lidGroup.add(lidBandA);
 
-    const lidBandB = new THREE.Mesh(new THREE.BoxGeometry(rWidth, lidH + 0.02, lidD + 0.026), ribbonMat);
+    const lidBandB = new THREE.Mesh(new RoundedBoxGeometry(rWidth, lidH + 0.02, lidD + 0.03, 3, 0.016), ribbonMat);
     lidBandB.position.y = lidH / 2;
     lidBandB.userData.giftId = id;
     lidGroup.add(lidBandB);
@@ -300,74 +342,73 @@ async function initGifts3D() {
     };
   }
 
-  // 三种截然不同的高奢物理 PBR 材质
+  // 三种截然不同的高奢物理 PBR 材质（丝绒祖母绿 / 虹彩琉璃冰晶 / 钢琴黑曜漆面）
   const firBoxMat = new THREE.MeshPhysicalMaterial({
-    color: 0x0f473a,
-    roughness: 0.68,
-    metalness: 0.08,
+    color: 0x0a382c,
+    roughness: 0.56,
+    metalness: 0.12,
     sheen: 1.0,
-    sheenRoughness: 0.35,
-    sheenColor: new THREE.Color(0x52c49e),
+    sheenRoughness: 0.28,
+    sheenColor: new THREE.Color(0x6af0c2),
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.35,
     bumpMap: velvetBump,
-    bumpScale: 0.02,
-    envMapIntensity: 1.1
+    bumpScale: 0.022,
+    envMapIntensity: 1.6
   });
   const goldRibbonMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe8c474,
-    metalness: 0.94,
-    roughness: 0.18,
+    color: 0xf2cd7c,
+    metalness: 0.96,
+    roughness: 0.14,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.1,
+    clearcoatRoughness: 0.08,
     bumpMap: brushedBump,
     bumpScale: 0.008,
-    envMapIntensity: 2.0
+    envMapIntensity: 2.6
   });
 
   const auroraCrystalMat = new THREE.MeshPhysicalMaterial({
-    color: 0x70c4f0,
-    transmission: 0.72,
-    opacity: 1,
-    transparent: true,
-    roughness: 0.12,
-    metalness: 0.05,
-    ior: 1.48,
-    thickness: 1.6,
+    color: 0x3b8ec4,
+    emissive: 0x0d2d4a,
+    emissiveIntensity: 0.45,
+    metalness: 0.18,
+    roughness: 0.06,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
-    attenuationColor: new THREE.Color(0x1b5c8a),
-    attenuationDistance: 1.4,
-    envMapIntensity: 2.2
+    clearcoatRoughness: 0.04,
+    iridescence: 1.0,
+    iridescenceIOR: 1.45,
+    transparent: true,
+    opacity: 0.78,
+    envMapIntensity: 2.8
   });
   const platinumRibbonMat = new THREE.MeshPhysicalMaterial({
-    color: 0xeaf6ff,
+    color: 0xf4faff,
     metalness: 0.96,
-    roughness: 0.10,
-    iridescence: 0.85,
+    roughness: 0.08,
+    iridescence: 0.9,
     iridescenceIOR: 1.35,
     clearcoat: 1.0,
-    envMapIntensity: 2.4
+    envMapIntensity: 2.8
   });
 
   const starObsidianMat = new THREE.MeshPhysicalMaterial({
-    color: 0x1e1133,
-    metalness: 0.38,
-    roughness: 0.12,
+    color: 0x0c0816,
+    metalness: 0.55,
+    roughness: 0.06,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
-    sheen: 0.6,
-    sheenColor: new THREE.Color(0xc478b8),
-    bumpMap: velvetBump,
-    bumpScale: 0.004,
-    envMapIntensity: 1.9
+    clearcoatRoughness: 0.02,
+    sheen: 0.55,
+    sheenColor: new THREE.Color(0xdc88c8),
+    envMapIntensity: 2.6
   });
   const roseGoldRibbonMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe6a8a2,
-    metalness: 0.92,
-    roughness: 0.16,
+    color: 0xf0b2aa,
+    metalness: 0.94,
+    roughness: 0.13,
     clearcoat: 1.0,
     bumpMap: brushedBump,
-    bumpScale: 0.007,
-    envMapIntensity: 2.1
+    bumpScale: 0.006,
+    envMapIntensity: 2.6
   });
 
   const spacing = isMobile ? 2.15 : 2.85;
@@ -389,9 +430,10 @@ async function initGifts3D() {
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
   const snowMat = new THREE.PointsMaterial({
     color: 0xeef7ff,
-    size: 0.075,
+    size: 0.14,
+    map: softCircleTex,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.72,
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
@@ -406,7 +448,8 @@ async function initGifts3D() {
   burstGeo.setAttribute('position', new THREE.BufferAttribute(burstPos, 3));
   const burstMat = new THREE.PointsMaterial({
     color: 0xfff0cc,
-    size: 0.14,
+    size: 0.24,
+    map: softCircleTex,
     transparent: true,
     opacity: 0.95,
     blending: THREE.AdditiveBlending,
@@ -496,7 +539,7 @@ async function initGifts3D() {
 
   // 动画主循环
   const clock = new THREE.Clock();
-  const camLook = new THREE.Vector3(0, 0.05, 0);
+  const camLook = new THREE.Vector3(0, -0.32, 0);
 
   function animate() {
     requestAnimationFrame(animate);
@@ -508,7 +551,7 @@ async function initGifts3D() {
     // 柔和视差相机微动
     const activeGift = gifts.find((g) => g.id === activeGiftId);
     const targetCamX = (activeGift ? activeGift.baseX * 0.28 : 0) + mouseTarget.x * 0.65;
-    const targetCamY = (isMobile ? 2.85 : 2.35) - mouseTarget.y * 0.35;
+    const targetCamY = (isMobile ? 3.0 : 2.55) - mouseTarget.y * 0.35;
     camera.position.x += (targetCamX - camera.position.x) * dt * 2.8;
     camera.position.y += (targetCamY - camera.position.y) * dt * 2.8;
     camLook.x += ((activeGift ? activeGift.baseX * 0.22 : 0) - camLook.x) * dt * 3.0;
@@ -521,21 +564,21 @@ async function initGifts3D() {
       g.openProgress += ((isOpen ? 1 : 0) - g.openProgress) * Math.min(1, dt * 4.8);
       g.hoverProgress += ((isHover || isOpen ? 1 : 0) - g.hoverProgress) * Math.min(1, dt * 6.0);
 
-      const floatY = Math.sin(elapsed * 1.4 + idx * 1.9) * 0.06 + g.hoverProgress * 0.22;
+      const floatY = Math.sin(elapsed * 1.4 + idx * 1.9) * 0.05 + g.hoverProgress * 0.14;
       g.root.position.y = g.baseY + floatY;
       g.holder.rotation.y = Math.sin(elapsed * 0.45 + idx * 1.5) * 0.26 + g.openProgress * 0.32;
 
-      // 盒盖优雅飞升旋转打开
+      // 盒盖优雅飞升旋转打开（高度克制，绝不遮挡顶部标题）
       const op = g.openProgress;
-      g.lidGroup.position.y = 1.24 + op * 1.05;
-      g.lidGroup.position.x = op * 0.38;
-      g.lidGroup.rotation.z = -op * 0.46;
-      g.lidGroup.rotation.y = op * 0.4;
+      g.lidGroup.position.y = 1.24 + op * 0.72;
+      g.lidGroup.position.x = op * 0.36;
+      g.lidGroup.rotation.z = -op * 0.44;
+      g.lidGroup.rotation.y = op * 0.38;
 
       // 盒内发光水晶与光晕
-      g.innerLight.intensity = 0.2 + op * 10.5;
-      g.innerOrb.material.opacity = op * 0.92;
-      g.innerOrb.position.y = 1.06 + op * 0.72 + Math.sin(elapsed * 3.2) * 0.06;
+      g.innerLight.intensity = 0.35 + op * 6.5;
+      g.innerOrb.material.opacity = op * 0.94;
+      g.innerOrb.position.y = 1.08 + op * 0.56 + Math.sin(elapsed * 3.2) * 0.05;
       g.innerOrb.rotation.y = elapsed * 1.8;
       g.innerOrb.rotation.x = elapsed * 1.1;
       g.haloRing.material.opacity = 0.14 + g.hoverProgress * 0.26 + op * 0.28;
@@ -744,11 +787,29 @@ function initCard() {
   });
   renderCard(readCard());
 
+  let lastTheme = theme;
+  const syncCard = () => {
+    const next = readCard();
+    if (next.theme !== lastTheme) {
+      lastTheme = next.theme;
+      postcard.classList.remove('is-theme-flash');
+      void postcard.offsetWidth;
+      postcard.classList.add('is-theme-flash');
+    }
+    renderCard(next);
+  };
+
   form.addEventListener('input', (event) => {
     event.target.setCustomValidity?.('');
     panel.hidden = true;
     feedback.textContent = '';
-    renderCard(readCard());
+    syncCard();
+  });
+
+  form.addEventListener('change', () => {
+    panel.hidden = true;
+    feedback.textContent = '';
+    syncCard();
   });
 
   form.addEventListener('submit', (event) => {
@@ -764,8 +825,12 @@ function initCard() {
     panel.hidden = false;
     feedback.textContent = '专属链接已封蜡生成，复制发给 TA 吧 ✦';
 
+    postcard.classList.remove('is-stamped');
+    void postcard.offsetWidth;
+    postcard.classList.add('is-stamped');
+
     const rect = postcard.getBoundingClientRect();
-    spawnCardBurst(rect.left + rect.width / 2, rect.top + rect.height * 0.25);
+    spawnCardBurst(rect.left + rect.width / 2, rect.top + rect.height * 0.78);
     panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
 
