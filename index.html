@@ -396,6 +396,49 @@
       .icon-btn { width: 32px; height: 32px; }
     }
 
+    .holiday-nav {
+      position: fixed;
+      top: max(15px, env(safe-area-inset-top));
+      left: max(15px, env(safe-area-inset-left));
+      z-index: 18;
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid rgba(213, 240, 255, 0.24);
+      border-radius: 999px;
+      background: rgba(6, 17, 30, 0.78);
+      backdrop-filter: blur(15px);
+      font: 600 0.84rem -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    }
+    .holiday-nav a, .holiday-nav button {
+      display: grid;
+      grid-auto-flow: column;
+      align-items: center;
+      gap: 5px;
+      min-height: 40px;
+      padding: 0 13px;
+      border: 0;
+      border-radius: 999px;
+      color: #edf7ff;
+      background: transparent;
+      font: inherit;
+      text-decoration: none;
+      touch-action: manipulation;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .holiday-nav a:first-child { background: #c7f8ed; color: #102a38; }
+    .holiday-nav :is(a, button:enabled):hover { box-shadow: inset 0 0 0 1px #c7f8ed; }
+    .holiday-nav :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .holiday-nav button:disabled { display: none; }
+    .loader:not(.hidden) ~ .holiday-nav { z-index: 51; }
+    .ui-hidden .holiday-nav { display: none; }
+    @media (max-width: 680px) {
+      .status-pill { top: calc(max(15px, env(safe-area-inset-top)) + 55px); }
+      .cam-panel { top: calc(max(15px, env(safe-area-inset-top)) + 85px); }
+      .holiday-nav :is(a, button) { padding-inline: 10px; }
+    }
+
     #photo-input { display: none; }
   </style>
 </head>
@@ -403,6 +446,12 @@
   <div class="loader" id="loader"><div class="loader-ring"></div></div>
 
   <div id="canvas-container"></div>
+
+  <nav class="holiday-nav" aria-label="圣诞小站">
+    <a href="./gifts.html"><span aria-hidden="true">✦</span> 拆礼物</a>
+    <a href="./card.html">写贺卡</a>
+    <button id="btn-light-show" type="button" disabled>灯光秀</button>
+  </nav>
 
   <div class="footer-title" id="footer-title" title="点击定制你的专属圣诞祝福">
     <h1 id="greeting-text">Merry Christmas</h1>
@@ -2663,7 +2712,7 @@
       const previousPhoto = STATE.focusedPhotoIdx;
       setMode('TREE');
       lightShow = { startedAt: performance.now(), nextCue: 0, previousMode, previousPhoto };
-      showStatus('✌ 极光灯光秀开始');
+      showStatus('极光灯光秀开始');
     }
 
     function updateLightShow() {
@@ -2677,7 +2726,7 @@
       }
       if (time < LIGHT_SHOW_DURATION) return time;
       setMode(show.previousMode, show.previousPhoto);
-      showStatus('灯光秀结束 · 松开后再比 ✌ 可重播');
+      showStatus('灯光秀结束 · 点击或再比 ✌ 可重播');
       return -1;
     }
 
@@ -3172,8 +3221,11 @@
         attach();
       }
     }
-    window.addEventListener('pointerdown', enableGyro, { once: true });
+    renderer.domElement.addEventListener('pointerdown', enableGyro, { once: true });
     btnGesture.addEventListener('click', () => { if (STATE.handActive) stopGesture(); else startGesture(); });
+    const btnLightShow = document.getElementById('btn-light-show');
+    btnLightShow.addEventListener('click', startLightShow);
+    btnLightShow.disabled = false;
 
     const photoInput = document.getElementById('photo-input');
     document.getElementById('btn-photo').addEventListener('click', () => photoInput.click());
