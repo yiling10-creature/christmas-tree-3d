@@ -3,54 +3,67 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#07121f">
+  <meta name="theme-color" content="#030711">
   <title>拆礼物 · 海上圣诞</title>
   <link rel="stylesheet" href="./site.css">
   <script type="module" src="./celebrations.js"></script>
 </head>
 <body data-page="gifts">
   <header class="site-header">
-    <a class="wordmark" href="./">海上圣诞</a>
+    <a class="wordmark" href="./"><span class="wordmark-star" aria-hidden="true">✦</span>海上圣诞</a>
     <nav aria-label="圣诞小站">
       <a href="./">圣诞树</a>
       <a href="./gifts.html" aria-current="page">拆礼物</a>
       <a href="./card.html">写贺卡</a>
     </nav>
   </header>
+
   <main class="gift-main">
     <div class="page-intro">
+      <p class="eyebrow">Winter Gift Atelier</p>
       <h1>树下的礼物</h1>
-      <p>挑一个礼盒，看看今晚的祝福。</p>
+      <p>轻触一只礼盒，拆开今晚属于你的冬夜祝福</p>
     </div>
+
     <div class="gift-shelf">
       <button class="gift" type="button" data-gift="fir" data-theme="fir" aria-controls="gift-result">
         <span class="gift-art" aria-hidden="true">
-          <span class="gift-glow"></span><span class="gift-box"></span>
+          <span class="gift-glow"></span>
+          <span class="gift-box"></span>
           <span class="gift-lid"><span class="gift-bow"></span></span>
           <span class="gift-sparkles">✦ <i>✧</i> ✦</span>
         </span>
         <span class="gift-name">松林礼盒</span>
+        <span class="gift-tag">Emerald Fir</span>
       </button>
+
       <button class="gift" type="button" data-gift="aurora" data-theme="aurora" aria-controls="gift-result">
         <span class="gift-art" aria-hidden="true">
-          <span class="gift-glow"></span><span class="gift-box"></span>
+          <span class="gift-glow"></span>
+          <span class="gift-box"></span>
           <span class="gift-lid"><span class="gift-bow"></span></span>
           <span class="gift-sparkles">✦ <i>✧</i> ✦</span>
         </span>
         <span class="gift-name">极光礼盒</span>
+        <span class="gift-tag">Aurora Ice</span>
       </button>
+
       <button class="gift" type="button" data-gift="star" data-theme="star" aria-controls="gift-result">
         <span class="gift-art" aria-hidden="true">
-          <span class="gift-glow"></span><span class="gift-box"></span>
+          <span class="gift-glow"></span>
+          <span class="gift-box"></span>
           <span class="gift-lid"><span class="gift-bow"></span></span>
           <span class="gift-sparkles">✦ <i>✧</i> ✦</span>
         </span>
         <span class="gift-name">星夜礼盒</span>
+        <span class="gift-tag">Starlight Rose</span>
       </button>
     </div>
+
     <section class="gift-result" id="gift-result" data-theme="aurora" hidden>
+      <div class="gift-result-ornament" aria-hidden="true">— ✦ —</div>
       <h2 id="gift-wish" tabindex="-1"></h2>
-      <a class="button primary" id="gift-card" href="./card.html">用这张写贺卡 <span aria-hidden="true">↗</span></a>
+      <a class="button primary" id="gift-card" href="./card.html">用这句祝福写贺卡 <span aria-hidden="true">↗</span></a>
     </section>
   </main>
 </body>
